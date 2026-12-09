@@ -31,14 +31,14 @@ The audience is the first-time investor, so the interface is written for one: pl
 
 ## Where each scored criterion lives
 
-| Criterion | Where it is satisfied | The number |
-|---|---|---|
-| Code quality | one module per responsibility (`core`, `triage`, `features`, `model`, `agents`, `judge`, `portfolio`, `narrate`, `desk`), no dead exports, every boundary raises a named error, comments only where the reasoning is not obvious | 9 engine modules, 0 dependencies, `node --check` clean |
-| Security | no secrets, no dependencies, no `eval`; one escaping helper for every DOM write; documents treated as data and quarantined before any agent reads them; named validation at the boundary | 3/3 poisoned documents quarantined, 68/68 planted rumours caught, 0 false positives in 1,313 |
-| Efficiency | one triage pass, one feature pass, memoised sentiment, per-session feature cache, static hosting, no model calls | 395 KB on the wire, 2.3 s cold load, 1.1 s full re-analysis of 50 names, $0 inference |
-| Testing | `tests/run.mjs`: results, hostile input, boundaries, invariants, failure behaviour | 58 assertions, 0 failures |
-| Accessibility | tablist semantics, keyboard-operable rail, skip link, polite live region, AA contrast, reduced motion | secondary text 5.07:1 and ochre 5.22:1 on the paper palette, every view reachable by keyboard |
-| Problem fit | "Signal in the noise" above: the four failure modes, each with its number | 484/484 citations, Brier 0.2461 vs 0.2492, 68/68 with 0 false positives in 1,313 |
+| Criterion | Where it is satisfied | The number | Covered by, or the gap |
+|---|---|---|---|
+| Code quality | `core.js` `triage.js` `features.js` `model.js` `agents.js` `judge.js` `portfolio.js` `narrate.js` `desk.js`, one responsibility each; public entry points documented; every boundary raises a named error | 0 dependencies, 9 engine modules | Tests: "a malformed price series fails loudly with the company named", "a document without text fails loudly with the document named". Gap: no linter is configured, so style is hand-kept. |
+| Security | `app.js` escaping helper for every DOM write; `triage.js` injection scan; `_headers` sends `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin` | 3/3 poisoned documents quarantined, 68/68 planted caught, 0 false positives in 1,313 | Tests: "a document that is only injected instructions is quarantined", "an injected instruction inside a real filing is still caught", "a quote attributed to the wrong document fails verification". Gap: no Content-Security-Policy yet, and no dependency audit is needed only because there are no dependencies. |
+| Efficiency | `features.js` memoises sentiment and caches features per company-session; `desk.js` runs one pass; the site is static | 395 KB on the wire, 2.3 s cold load, 1.1 s full re-analysis of 50 names, $0 inference | Test: "a very long document is handled" (200 KB document under 5 s). Gap: cold-load and wire-size figures are measured by hand in headless Chrome, not asserted, because a timing test would be flaky. |
+| Testing | `tests/run.mjs`, run with `npm test` | 58 assertions, 0 failures, about 1.1 s | Covers results, hostile input, boundaries, invariants and failure behaviour; see the Tests section for the list. |
+| Accessibility | `index.html` tablist, skip link and live region; `app.js` keyboard rail and `announce()`; `theme.css` focus rings and contrast tokens | secondary text 5.07:1, ochre 5.22:1 on the paper palette | Gap: contrast was computed from the tokens, not measured with axe or a screen reader, and no automated accessibility check runs in the suite. |
+| Problem fit | "Signal in the noise" above, which maps the statement's four failure modes to the pipeline | 484/484 citations, Brier 0.2461 vs 0.2492, 68/68 with 0 false positives in 1,313 | Tests: the headline-results and citation groups assert each of those numbers exactly. |
 
 ## Declarations
 
