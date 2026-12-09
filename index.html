@@ -13,6 +13,8 @@
 <link rel="stylesheet" href="theme.css" />
 </head>
 <body>
+<a class="skip" href="#main">Skip to the desk</a>
+<div id="status" class="sr-only" role="status" aria-live="polite"></div>
 <div id="boot" class="boot">
   <div class="boot-inner">
     <div class="boot-mark">Q</div>
@@ -28,7 +30,7 @@
   </div>
 </div>
 
-<header class="top">
+<header class="top" role="banner">
   <div class="brand">
     <span class="mark">Q</span>
     <span class="word">QUORUM</span>
@@ -39,47 +41,42 @@
   </div>
 </header>
 
-<nav class="tabs" id="tabs">
-  <button data-tab="desk" class="on">Desk</button>
-  <button data-tab="book">Paper book</button>
-  <button data-tab="cal">Calibration</button>
-  <button data-tab="feed">Feed</button>
-  <button data-tab="verify">Verification</button>
-  <button data-tab="method">Method</button>
+<nav class="tabs" id="tabs" role="tablist" aria-label="Desk sections">
+  <button data-tab="desk" class="on" role="tab" id="tab-desk" aria-selected="true" aria-controls="view-desk">Desk</button>
+  <button data-tab="book" role="tab" id="tab-book" aria-selected="false" aria-controls="view-book">Paper book</button>
+  <button data-tab="cal" role="tab" id="tab-cal" aria-selected="false" aria-controls="view-cal">Calibration</button>
+  <button data-tab="feed" role="tab" id="tab-feed" aria-selected="false" aria-controls="view-feed">Feed</button>
+  <button data-tab="verify" role="tab" id="tab-verify" aria-selected="false" aria-controls="view-verify">Verification</button>
+  <button data-tab="method" role="tab" id="tab-method" aria-selected="false" aria-controls="view-method">Method</button>
 </nav>
 
-<main id="main">
-  <section class="view on" id="view-desk">
+<main id="main" role="main">
+  <section class="view on" id="view-desk" role="tabpanel" aria-labelledby="tab-desk">
     <aside class="rail">
       <div class="rail-head">
-        <input id="q" placeholder="filter by code or sector" autocomplete="off" />
-        <div class="rail-sort" id="railSort">
+        <input id="q" type="search" placeholder="filter by code or sector" autocomplete="off" aria-label="Filter companies by code or sector" />
+        <div class="rail-sort" id="railSort" role="group" aria-label="Sort companies">
           <button class="on" data-sort="prob">conviction</button>
           <button data-sort="mom">momentum</button>
           <button data-sort="code">code</button>
         </div>
       </div>
-      <div class="rail-list" id="railList"></div>
+      <div class="rail-list" id="railList" role="list" aria-label="Companies, ordered by conviction"></div>
       <div class="rail-foot" id="railFoot"></div>
     </aside>
     <div class="dossier" id="dossier"></div>
   </section>
 
-  <section class="view" id="view-book"></section>
-  <section class="view" id="view-cal"></section>
-  <section class="view" id="view-feed"></section>
-  <section class="view" id="view-verify"></section>
-  <section class="view" id="view-method"></section>
+  <section class="view" id="view-book" role="tabpanel" aria-labelledby="tab-book"></section>
+  <section class="view" id="view-cal" role="tabpanel" aria-labelledby="tab-cal"></section>
+  <section class="view" id="view-feed" role="tabpanel" aria-labelledby="tab-feed"></section>
+  <section class="view" id="view-verify" role="tabpanel" aria-labelledby="tab-verify"></section>
+  <section class="view" id="view-method" role="tabpanel" aria-labelledby="tab-method"></section>
 </main>
 
 <div class="cite-panel" id="citePanel" hidden>
   <div class="cite-card" id="citeCard"></div>
 </div>
-
-<footer class="foot">
-  <span>Quorum · jsmyn.labs promptwaves · research and education only, not investment advice · every position is paper</span>
-  <span id="footStats"></span>
-</footer>
 
 <script type="module" src="app.js"></script>
 </body>
