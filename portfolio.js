@@ -109,6 +109,25 @@ export function backtest(ctx, {
   };
 }
 
+/**
+ * What a shock does to the book as it stands, and what the drawdown rule does next.
+ * @param {{holdings: {w:number}[], limits: {drawdownBreaker:number}}} book
+ * @param {number[]} [shocks]  proportional moves applied to every held name
+ * @returns {{shock:number, impact:number, drawdown:number, breaker:boolean, nextBudget:number}[]}
+ * Non-obvious: the breaker is not a stop-loss on the way down, it is a size cut at the
+ * next rebalance, so a shock past 8% halves what the book may hold rather than selling
+ * into the fall.
+ */
+export function stressBook(book, shocks = [-0.05, -0.08, -0.12, -0.20]) {
+  const invested = book.holdings.reduce((s, h) => s + h.w, 0);
+  return shocks.map((shock) => {
+    const impact = invested * shock;
+    const drawdown = impact;
+    const breaker = drawdown < -book.limits.drawdownBreaker;
+    return { shock, impact, drawdown, breaker, nextBudget: breaker ? 0.5 : 1 };
+  });
+}
+
 export function buildPortfolio(ctx, { guardrailed, naive }) {
   const holdings = guardrailed.holdings.map((h) => {
     const ci = ctx.companies.findIndex((c) => c.code === h.code);
@@ -116,10 +135,11 @@ export function buildPortfolio(ctx, { guardrailed, naive }) {
     return { ...h, features: f, sector: ctx.companies[ci].sector };
   });
   const invested = holdings.reduce((s, h) => s + h.w, 0);
-  return {
+  const book = {
     holdings,
     cash: clamp(1 - invested, 0, 1),
     limits: { names: 6, perPosition: 0.20, perSector: 0.35, drawdownBreaker: 0.08 },
     guardrailed, naive,
   };
+  return { ...book, stress: stressBook(book) };
 }
