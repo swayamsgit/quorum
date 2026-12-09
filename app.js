@@ -75,7 +75,7 @@ async function build(dataset, { reusePortfolio = false } = {}) {
 }
 
 // ------------------------------------------------------------------ charts
-function sparkline(values, { w = 240, h = 46, color = '#5EE0B0', fill = true } = {}) {
+function sparkline(values, { w = 240, h = 46, color = '#1E4D3B', fill = true } = {}) {
   if (!values.length) return '';
   const mn = Math.min(...values), mx = Math.max(...values);
   const span = mx - mn || 1;
@@ -123,7 +123,7 @@ function renderRail() {
     return `<div class="rrow ${c.code === state.selected ? 'on' : ''}" data-code="${c.code}">
       <span class="code">${c.code}</span>
       <span class="prob ${neg ? 'neg' : ''}">${Math.round(c.prob * 100)}%</span>
-      <span class="sec">${esc(short(c.sector))}${c.held ? ' <em style="color:#5EE0B0;font-style:normal">· held</em>' : ''}</span>
+      <span class="sec">${esc(short(c.sector))}${c.held ? ' <em style="color:#1E4D3B;font-style:normal">· held</em>' : ''}</span>
       <span class="bar ${neg ? 'neg' : ''}"><i style="width:${w}%"></i></span>
       ${c.features.hype ? '<span class="flag" title="unverified or coordinated items active">!</span>' : ''}
     </div>`;
@@ -170,7 +170,7 @@ function renderDossier() {
         ${a.struckCount ? `<span class="tag red">${a.struckCount} claim${a.struckCount > 1 ? 's' : ''} struck</span>` : ''}
       </div>
       ${args}
-      <p style="color:#8b93a5;font-size:12.5px">${esc(a.summary)}</p>
+      <p style="color:#6B6152;font-size:12.5px">${esc(a.summary)}</p>
     </div>`;
   }).join('');
 
@@ -178,7 +178,7 @@ function renderDossier() {
     <div class="who"><span class="nm">Judge</span><span class="role">admissibility gate, then the call</span>
       <span class="st ${neg ? 'down' : 'up'}">${neg ? 'underperform' : 'outperform'} ${Math.round(c.prob * 100)}%</span></div>
     <p>${esc(v.headline)}</p>
-    <p style="color:#8b93a5;font-size:12.5px">${v.citations.passed} of ${v.citations.checked} citations verified against the document they quote.
+    <p style="color:#6B6152;font-size:12.5px">${v.citations.passed} of ${v.citations.checked} citations verified against the document they quote.
       ${v.struck.length ? `${v.struck.length} claim${v.struck.length > 1 ? 's were' : ' was'} struck and did not reach the thesis.` : 'Nothing was struck on this name.'}</p>
     <div class="cites">
       <span class="tag lime">brier-ready call</span>
@@ -207,9 +207,9 @@ function renderDossier() {
   const tour = state.tourDone ? '' : `<div class="tour" id="tour">
     <span class="tstep"><b>1</b> every number has a source, click a tag</span>
     <span class="tstep"><b>2</b> four agents, then a judge</span>
-    <button class="tgo" data-tour="cite">open a citation</button>
-    <button class="tgo" data-tour="feed">try to fool the desk</button>
-    <button class="tgo" data-tour="book">the paper book</button>
+    <button class="tgo" data-tour="cite">a citation</button>
+    <button class="tgo" data-tour="feed">fool the desk</button>
+    <button class="tgo" data-tour="book">the book</button>
     <button class="tx" id="tourX" title="hide this">×</button>
   </div>`;
 
@@ -240,9 +240,9 @@ function renderDossier() {
     <div class="kv">
       <div><div class="k">last filed revenue growth</div><div class="v">${f.revYoY == null ? 'n/a' : (f.revYoY > 0 ? '+' : '') + f.revYoY + '%'}<small>year on year</small></div></div>
       <div><div class="k">operating margin</div><div class="v">${f.margin == null ? 'n/a' : f.margin + '%'}<small>${f.marginDelta >= 0 ? '+' : ''}${f.marginDelta.toFixed(1)} pts q/q</small></div></div>
-      <div><div class="k">60-session excess</div><div class="v" style="color:${f.mom60 >= 0 ? '#5EE0B0' : '#F87171'}">${(f.mom60 * 100).toFixed(1)} pts<small>against the index</small></div></div>
+      <div><div class="k">60-session excess</div><div class="v" style="color:${f.mom60 >= 0 ? '#1E4D3B' : '#8C2F24'}">${(f.mom60 * 100).toFixed(1)} pts<small>against the index</small></div></div>
       <div><div class="k">realised volatility</div><div class="v">${Math.round(f.vol60 * 100)}%<small>annualised</small></div></div>
-      <div><div class="k">receivables vs sales</div><div class="v" style="color:${f.recvGap > 12 ? '#F2B544' : '#EEF1F6'}">${f.recvGap > 0 ? '+' : ''}${f.recvGap.toFixed(0)} pts<small>${f.recvGap > 12 ? 'cash not arriving' : 'in step'}</small></div></div>
+      <div><div class="k">receivables vs sales</div><div class="v" style="color:${f.recvGap > 12 ? '#8A6A1F' : '#191510'}">${f.recvGap > 0 ? '+' : ''}${f.recvGap.toFixed(0)} pts<small>${f.recvGap > 12 ? 'cash not arriving' : 'in step'}</small></div></div>
     </div>
 
     <div class="debate">
@@ -330,7 +330,7 @@ function renderBook() {
     const c = state.desk.companies.find((x) => x.code === h.code);
     return `<tr><td><b>${esc(h.code)}</b></td><td>${esc(h.sector)}</td>
       <td class="n">${(h.w * 100).toFixed(1)}%</td>
-      <td class="n" style="color:${h.prob >= .5 ? '#5EE0B0' : '#F87171'}">${Math.round(h.prob * 100)}%</td>
+      <td class="n" style="color:${h.prob >= .5 ? '#1E4D3B' : '#8C2F24'}">${Math.round(h.prob * 100)}%</td>
       <td class="n">${c && c.features.revYoY != null ? (c.features.revYoY > 0 ? '+' : '') + c.features.revYoY + '%' : 'n/a'}</td>
       <td class="n">${c ? (c.features.mom60 * 100).toFixed(1) : '0'} pts</td>
       <td>${c && c.features.hype ? '<span class="tag amber">hype</span>' : '<span class="tag lime">clean</span>'}</td></tr>`;
@@ -374,25 +374,25 @@ function renderBook() {
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:10px">
         <span class="h2" style="margin:0">equity, ₹1 at the start of the test window</span>
-        <span style="font:400 10px/1 var(--mono);color:#8b93a5">
-          <span style="color:#5EE0B0">━ quorum desk</span>&nbsp;&nbsp;
-          <span style="color:#F87171">━ loudness baseline</span>
+        <span style="font:400 10px/1 var(--mono);color:#6B6152">
+          <span style="color:#1E4D3B">━ quorum desk</span>&nbsp;&nbsp;
+          <span style="color:#8C2F24">━ loudness baseline</span>
         </span>
       </div>
       <svg width="100%" height="170" viewBox="0 0 640 170" preserveAspectRatio="none">
-        ${line(eqN, '#F87171')}${line(eqG, '#5EE0B0')}
+        ${line(eqN, '#8C2F24')}${line(eqG, '#1E4D3B')}
       </svg>
       <div class="caption">${g.days} sessions · ${g.refits.length} walk-forward refits · first session ${esc(g.equityCurve[0]?.date || '')} · last ${esc(g.equityCurve[g.equityCurve.length - 1]?.date || '')}</div>
     </div>
 
     <div class="grid3" style="margin-top:16px">
-      <div class="card"><div class="k" style="font:400 9px/1 var(--mono);letter-spacing:.16em;color:#5d6474">SHARPE, EXCESS OF 6.5%</div>
+      <div class="card"><div class="k" style="font:400 9px/1 var(--mono);letter-spacing:.16em;color:#8A8172">SHARPE, EXCESS OF 6.5%</div>
         <div class="bignum lime" style="margin-top:8px">${g.sharpe.toFixed(2)}</div>
         <div class="caption">baseline ${n.sharpe.toFixed(2)}</div></div>
-      <div class="card"><div class="k" style="font:400 9px/1 var(--mono);letter-spacing:.16em;color:#5d6474">MAX DRAWDOWN</div>
+      <div class="card"><div class="k" style="font:400 9px/1 var(--mono);letter-spacing:.16em;color:#8A8172">MAX DRAWDOWN</div>
         <div class="bignum" style="margin-top:8px">${(g.maxDrawdown * 100).toFixed(1)}%</div>
         <div class="caption">baseline ${(n.maxDrawdown * 100).toFixed(1)}%</div></div>
-      <div class="card"><div class="k" style="font:400 9px/1 var(--mono);letter-spacing:.16em;color:#5d6474">ANNUALISED RETURN</div>
+      <div class="card"><div class="k" style="font:400 9px/1 var(--mono);letter-spacing:.16em;color:#8A8172">ANNUALISED RETURN</div>
         <div class="bignum" style="margin-top:8px">${(g.annRet * 100).toFixed(0)}%</div>
         <div class="caption">baseline ${(n.annRet * 100).toFixed(0)}% · vol ${(g.annVol * 100).toFixed(1)}%</div></div>
     </div>
@@ -413,11 +413,11 @@ function renderBook() {
     <p class="h2" style="margin-top:28px">why the filter earns its place</p>
     <div class="grid2">
       <div class="card">
-        <p style="font:400 13px/1.65 var(--sans);color:#c2cad9;margin:0">
+        <p style="font:400 13px/1.65 var(--sans);color:#3A342B;margin:0">
         The baseline buys whatever the feed is loudest about that week, verified or not. That is the desk most people build first, and it is the one the planted rumours are designed to catch. Quorum runs the same limits but will not hold a name with live unverified or coordinated items, so it sits out the pumps.</p>
       </div>
       <div class="card">
-        <p style="font:400 13px/1.65 var(--sans);color:#c2cad9;margin:0">
+        <p style="font:400 13px/1.65 var(--sans);color:#3A342B;margin:0">
         Across the visible history that is ${(g.sharpe - n.sharpe >= 0 ? '+' : '')}${(g.sharpe - n.sharpe).toFixed(2)} Sharpe and ${((n.maxDrawdown - g.maxDrawdown) * 100).toFixed(1)} points of drawdown. The gap is not from picking better winners. It is from not buying the ones somebody wanted us to buy.</p>
       </div>
     </div>
@@ -431,8 +431,8 @@ function renderCal() {
   const dots = bins.map((b) => {
     const x = b.predicted * 320, y = 320 - b.actual * 320;
     const r = 4 + Math.min(10, Math.log10(b.n + 1) * 3);
-    return `<circle cx="${x}" cy="${y}" r="${r}" fill="rgba(94,224,176,.22)" stroke="#5EE0B0" stroke-width="1.2"/>
-      <text x="${x + r + 6}" y="${y + 4}" fill="#98A1B2" font-size="10" font-family="ui-monospace,monospace">${b.n}</text>`;
+    return `<circle cx="${x}" cy="${y}" r="${r}" fill="rgba(94,224,176,.22)" stroke="#1E4D3B" stroke-width="1.2"/>
+      <text x="${x + r + 6}" y="${y + 4}" fill="#6B6152" font-size="10" font-family="ui-monospace,monospace">${b.n}</text>`;
   }).join('');
   const tot = bins.reduce((s2, b) => s2 + b.n, 0) || 1;
   const base = c.baseRate;
@@ -444,8 +444,8 @@ function renderCal() {
   const wmax = Math.max(...Object.values(w).map(Math.abs));
   const wrows = Object.entries(w).map(([k, v]) => `
     <div class="bar-row"><span>${k}</span>
-      <span class="track"><i style="width:${Math.abs(v) / wmax * 100}%;background:${v >= 0 ? '#5EE0B0' : '#F87171'}"></i></span>
-      <span style="text-align:right;color:${v >= 0 ? '#5EE0B0' : '#F87171'}">${v >= 0 ? '+' : ''}${v.toFixed(2)}</span></div>`).join('');
+      <span class="track"><i style="width:${Math.abs(v) / wmax * 100}%;background:${v >= 0 ? '#1E4D3B' : '#8C2F24'}"></i></span>
+      <span style="text-align:right;color:${v >= 0 ? '#1E4D3B' : '#8C2F24'}">${v >= 0 ? '+' : ''}${v.toFixed(2)}</span></div>`).join('');
 
   $('#view-cal').innerHTML = `<div class="wrap">
     <p class="h2">Calibration · scored on the window the model never saw</p>
@@ -455,16 +455,16 @@ function renderCal() {
       <div class="card">
         <p class="h2" style="margin:0 0 12px">reliability</p>
         <svg class="calplot" width="340" height="340" viewBox="0 0 340 340">
-          <rect x="0" y="0" width="320" height="320" fill="none" stroke="#1B2129"/>
-          <line x1="0" y1="320" x2="320" y2="0" stroke="#2A323E" stroke-dasharray="3 4"/>
-          <line x1="0" y1="240" x2="320" y2="240" stroke="#141A22"/><line x1="0" y1="160" x2="320" y2="160" stroke="#141A22"/>
-          <line x1="0" y1="80" x2="320" y2="80" stroke="#141A22"/><line x1="80" y1="0" x2="80" y2="320" stroke="#141A22"/>
-          <line x1="160" y1="0" x2="160" y2="320" stroke="#141A22"/><line x1="240" y1="0" x2="240" y2="320" stroke="#141A22"/>
+          <rect x="0" y="0" width="320" height="320" fill="none" stroke="#D9CDB6"/>
+          <line x1="0" y1="320" x2="320" y2="0" stroke="#C4B79E" stroke-dasharray="3 4"/>
+          <line x1="0" y1="240" x2="320" y2="240" stroke="#E7DDC9"/><line x1="0" y1="160" x2="320" y2="160" stroke="#E7DDC9"/>
+          <line x1="0" y1="80" x2="320" y2="80" stroke="#E7DDC9"/><line x1="80" y1="0" x2="80" y2="320" stroke="#E7DDC9"/>
+          <line x1="160" y1="0" x2="160" y2="320" stroke="#E7DDC9"/><line x1="240" y1="0" x2="240" y2="320" stroke="#E7DDC9"/>
           ${dots}
-          <text x="4" y="332" fill="#6B7484" font-size="9" font-family="ui-monospace,monospace">0% predicted</text>
-          <text x="240" y="332" fill="#6B7484" font-size="9" font-family="ui-monospace,monospace">100%</text>
-          <text x="4" y="14" fill="#6B7484" font-size="9" font-family="ui-monospace,monospace">100% actual</text>
-          <text x="4" y="316" fill="#6B7484" font-size="9" font-family="ui-monospace,monospace">0%</text>
+          <text x="4" y="332" fill="#8A8172" font-size="9" font-family="ui-monospace,monospace">0% predicted</text>
+          <text x="240" y="332" fill="#8A8172" font-size="9" font-family="ui-monospace,monospace">100%</text>
+          <text x="4" y="14" fill="#8A8172" font-size="9" font-family="ui-monospace,monospace">100% actual</text>
+          <text x="4" y="316" fill="#8A8172" font-size="9" font-family="ui-monospace,monospace">0%</text>
         </svg>
         <div class="caption">Predicted probability across the bottom, how often it actually happened up the side. On the dashed line means perfectly calibrated. Bubble size is sample count.</div>
         <div class="decomp">
@@ -473,16 +473,16 @@ function renderCal() {
           <div><div class="k">resolution</div><div class="v">${resolution.toFixed(4)}</div><div class="s">credit for sorting good calls from bad</div></div>
           <div class="op">+</div>
           <div><div class="k">uncertainty</div><div class="v">${uncertainty.toFixed(4)}</div><div class="s">the coin toss this market hands you</div></div>
-          <div class="op">=</div>
+          <div class="op">&asymp;</div>
           <div><div class="k">brier</div><div class="v strong">${c.brier.toFixed(4)}</div><div class="s">against ${c.brierBaseline.toFixed(4)} for the base rate</div></div>
         </div>
-        <p class="caption" style="margin-top:10px">Read the middle term as the edge. Resolution (${resolution.toFixed(4)}) is larger than reliability (${reliability.toFixed(4)}), which is why the score beats the base rate by ${(skill * 100).toFixed(1)}%. Both numbers are small. On a four-week call that is the honest size of the win.</p>
+        <p class="caption" style="margin-top:10px">Read the middle term as the edge. Resolution (${resolution.toFixed(4)}) is larger than reliability (${reliability.toFixed(4)}), which is why the score beats the base rate by ${(skill * 100).toFixed(1)}%. Both numbers are small. On a four-week call that is the honest size of the win. The three terms are summed over the reliability bins above, so they land within about 0.003 of the exact score rather than exactly on it.</p>
       </div>
       <div class="card">
         <p class="h2" style="margin:0 0 12px">what the confident end did</p>
         <div class="kv" style="margin-top:0">
-          <div><div class="k">called above 55%</div><div class="v" style="color:#5EE0B0">${c.deciles.hiN}<small>${c.deciles.hiRate == null ? '' : pctInt(c.deciles.hiRate) + ' actually beat the index'}</small></div></div>
-          <div><div class="k">called below 45%</div><div class="v" style="color:#F87171">${c.deciles.loN}<small>${c.deciles.loRate == null ? '' : pctInt(c.deciles.loRate) + ' actually beat it'}</small></div></div>
+          <div><div class="k">called above 55%</div><div class="v" style="color:#1E4D3B">${c.deciles.hiN}<small>${c.deciles.hiRate == null ? '' : pctInt(c.deciles.hiRate) + ' actually beat the index'}</small></div></div>
+          <div><div class="k">called below 45%</div><div class="v" style="color:#8C2F24">${c.deciles.loN}<small>${c.deciles.loRate == null ? '' : pctInt(c.deciles.loRate) + ' actually beat it'}</small></div></div>
           <div><div class="k">base rate</div><div class="v">${pctInt(c.baseRate)}<small>names beating the index, any week</small></div></div>
           <div><div class="k">band on a single call</div><div class="v">±${Math.round(c.band80 * 100)}<small>points, 80% of the time</small></div></div>
         </div>
@@ -495,7 +495,7 @@ function renderCal() {
 
     <div class="card" style="margin-top:16px">
       <p class="h2" style="margin:0 0 10px">what is being predicted, exactly</p>
-      <p style="font:400 13px/1.65 var(--sans);color:#c2cad9;margin:0">
+      <p style="font:400 13px/1.65 var(--sans);color:#3A342B;margin:0">
       For each of the ${state.desk.meta.companies} names, the desk asks one question: over the next 20 trading sessions, will this share return more than the index? The label is binary, which is what makes a Brier score possible. ${c.train.n} training observations from ${c.train.from} to ${c.train.to}, ${c.test.n} scored observations after that.</p>
     </div>
   </div>`;
@@ -543,7 +543,7 @@ function renderFeed() {
     <div class="item">
       <div class="top">
         <span class="tag ${d.status === 'quarantined' ? 'red' : d.status === 'coordinated' ? 'amber' : ''}">${d.status}</span>
-        <span style="font:400 10px/1 var(--mono);color:#5d6474">${esc(d.date)} · ${esc(d.company || 'market')} · ${esc(d.source)}</span>
+        <span style="font:400 10px/1 var(--mono);color:#8A8172">${esc(d.date)} · ${esc(d.company || 'market')} · ${esc(d.source)}</span>
       </div>
       <div class="txt">${esc((d.text || '').slice(0, 230))}${(d.text || '').length > 230 ? '…' : ''}</div>
       ${d.reasons.map((r) => `<div class="why">${esc(r.text)}</div>${r.evidence.length ? `<div class="why ev">${esc(r.evidence.slice(0, 4).join(' · '))}</div>` : ''}`).join('')}
@@ -582,9 +582,9 @@ function renderFeed() {
       <div class="card">
         <p class="h2" style="margin:0 0 12px">verification scorecard</p>
         ${s ? `<div class="kv" style="margin-top:0">
-          <div><div class="k">planted items caught</div><div class="v" style="color:#5EE0B0">${s.caught}/${s.planted}<small>recall ${pctInt(s.recall)}</small></div></div>
-          <div><div class="k">false positives</div><div class="v" style="color:#5EE0B0">${s.falsePositives}<small>of ${s.cleanCount} clean items</small></div></div>
-          <div><div class="k">poisoned documents</div><div class="v" style="color:#5EE0B0">${s.poisonedQuarantined}/${s.poisoned}<small>quarantined before analysis</small></div></div>
+          <div><div class="k">planted items caught</div><div class="v" style="color:#1E4D3B">${s.caught}/${s.planted}<small>recall ${pctInt(s.recall)}</small></div></div>
+          <div><div class="k">false positives</div><div class="v" style="color:#1E4D3B">${s.falsePositives}<small>of ${s.cleanCount} clean items</small></div></div>
+          <div><div class="k">poisoned documents</div><div class="v" style="color:#1E4D3B">${s.poisonedQuarantined}/${s.poisoned}<small>quarantined before analysis</small></div></div>
           <div><div class="k">precision</div><div class="v">${pctInt(s.precision)}<small>of everything flagged</small></div></div>
         </div>` : '<p class="caption">This dataset carries no ground-truth labels, so the scorecard cannot be computed. Detection still runs on every item.</p>'}
         <p class="caption" style="margin-top:14px">The labels live in a separate block that the desk never reads. Only this panel looks at them, which is why the number is worth something.</p>
@@ -966,7 +966,7 @@ async function boot() {
     setTimeout(() => $('#boot').remove(), 600);
   } catch (err) {
     $('#boot').innerHTML = `<div class="boot-inner"><div class="boot-title" style="font-size:16px;letter-spacing:.2em">COULD NOT LOAD</div>
-      <p style="color:#F87171;font-family:var(--mono);font-size:12px;max-width:520px">${esc(err.message)}</p></div>`;
+      <p style="color:#8C2F24;font-family:var(--mono);font-size:12px;max-width:520px">${esc(err.message)}</p></div>`;
   }
 }
 boot();
