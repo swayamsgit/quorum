@@ -376,3 +376,18 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
   .dhead .big{font-size:40px}
   .call .num{font-size:38px}
 }
+
+/* ---- polish pass: page rhythm, list density, rail hover ---- */
+.wrap{padding-bottom:52px}
+.rrow{transition:background-color .12s ease}
+.rrow:hover{background:rgba(25,21,16,.035)}
+.feed-top{align-items:stretch}
+.feed-top .card{display:flex;flex-direction:column}
+.feed-top .card .composer{flex:1}
+#view-feed .item{padding:11px 0 12px}
+#view-feed .item .txt{margin:5px 0 3px;font-size:14px;line-height:1.55}
+#view-feed .item .why{font-size:11.5px;color:var(--ink-3);margin-top:2px}
+#view-feed .item .why.ev{font-size:10.5px;color:var(--ink-4)}
+#view-feed .item:hover{background:rgba(25,21,16,.02)}
+@media (prefers-reduced-motion:reduce){.rrow{transition:none}}
+@media (max-width:560px){.wrap{padding-bottom:36px}#view-feed .item .txt{font-size:13.5px}}
