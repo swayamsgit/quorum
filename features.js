@@ -35,12 +35,17 @@ const POS = new Set(('beat ahead growth grew strong record expansion healthy upg
 const NEG = new Set(('miss below weak decline fell loss downgrade concern pressure stress slower slump fraud probe default ' +
   'negative cut warning risk delay collapse').split(' '));
 
+const SENTI_CACHE = new Map();
 export function sentimentOf(text) {
-  const t = (text || '').toLowerCase().split(/[^a-z]+/);
+  const key = text || '';
+  const hit = SENTI_CACHE.get(key);
+  if (hit !== undefined) return hit;
+  const t = key.toLowerCase().split(/[^a-z]+/);
   let p = 0, n = 0;
   for (const w of t) { if (POS.has(w)) p++; if (NEG.has(w)) n++; }
-  if (!p && !n) return 0;
-  return clamp((p - n) / (p + n + 1.5), -1, 1);
+  const out = (!p && !n) ? 0 : clamp((p - n) / (p + n + 1.5), -1, 1);
+  if (SENTI_CACHE.size < 40000) SENTI_CACHE.set(key, out);
+  return out;
 }
 
 // Pre-compute everything the model needs, once per dataset.
@@ -90,6 +95,11 @@ export function fundamentalsAt(company, i) {
 }
 
 export function featuresAt(ctx, ci, i) {
+  // pure in (ctx, ci, i); the walk-forward fits ask for the same windows over and over
+  if (!ctx._fx) ctx._fx = new Map();
+  const fkey = ci * 100000 + i;
+  const cached = ctx._fx.get(fkey);
+  if (cached) return cached;
   const c = ctx.companies[ci];
   const { index } = ctx;
   const px = c.c[i];
@@ -129,13 +139,15 @@ export function featuresAt(ctx, ci, i) {
   const senti = sw ? ssum / sw : 0;
   hype = flaggedRecent > 0 ? 1 : 0;
 
-  return {
+  const out = {
     i, code: c.code, sector: c.sector,
     mom20, mom60, vol60, dd60, volSurge, fundScore, senti, hype,
     recvGap: f ? f.recvGap : 0, revYoY: f ? f.revYoY : null, patYoY: f ? f.patYoY : null,
     margin: f ? f.margin : null, marginDelta: f ? f.marginDelta : 0,
     flaggedRecent, fund: f, px,
   };
+  ctx._fx.set(fkey, out);
+  return out;
 }
 
 // forward excess return label over 20 sessions
