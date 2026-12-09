@@ -134,6 +134,23 @@ Writes `outputs/forecast.csv` (every company: direction, probability, band, cita
 
 ---
 
+## How the code is organised
+
+```
+core.js      pure helpers: stats, tokenising, seeded rng. No state, no I/O.
+triage.js    the gate: injection scan, provenance tiering, claim grounding, burst detection.
+features.js  reads the corpus into numbers; parses filings out of their text.
+model.js     the logistic model, fitted walk-forward, plus the Brier scorecard.
+agents.js    four debating agents, each returning arguments with citations.
+judge.js     re-reads every citation, strikes what fails, weights what survives.
+portfolio.js the paper book and its walk-forward backtest against the naive control.
+narrate.js   the plain-language layer for a first-time investor.
+desk.js      runDesk(): one call that runs the whole pipeline in order.
+app.js       the interface; it renders what runDesk returns and never computes a number.
+tests/       the suite: node tests/run.mjs
+scripts/     export-outputs.mjs, which writes outputs/
+```
+
 ## Swapping in the real dataset
 
 The desk reads one file: `dataset.json`. Replace it and everything else runs unchanged. The schema is in [`SCHEMA.md`](SCHEMA.md).
