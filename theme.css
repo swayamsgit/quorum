@@ -1,0 +1,371 @@
+/* ============================================================================
+   Quorum — printed research dossier
+   A second, complete layer over styles.css. Paper stock, black ink, one
+   oxblood accent, hairline rules, folios, a display serif for the name plates.
+   ========================================================================== */
+
+:root{
+  --paper:#F4EFE5;
+  --paper-2:#FBF7EE;
+  --paper-3:#EDE5D6;
+  --rule:#D6C9B2;
+  --rule-2:#BCAB8E;
+  --ink:#191510;
+  --ink-2:#3F382E;
+  --ink-3:#6E6455;
+  --ink-4:#928875;
+  --oxblood:#8C2F24;
+  --green:#1E4D3B;
+  --ochre:#8A6A1F;
+  --display:"Fraunces","Iowan Old Style",Georgia,"Times New Roman",serif;
+  --text:"Newsreader","Iowan Old Style",Georgia,serif;
+  --data:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --r:0px; --r-sm:0px;
+  /* remap the dark-theme tokens the base sheet still uses */
+  --bg:var(--paper); --bg2:var(--paper-2);
+  --line:var(--rule); --line2:var(--rule-2);
+  --dim:var(--ink-3); --dimmer:var(--ink-4);
+  --lime:var(--green); --amber:var(--ochre); --red:var(--oxblood); --cyan:var(--ink-2);
+}
+
+/* ---------- stock ---------- */
+html,body{
+  background:var(--paper);color:var(--ink);
+  font-family:var(--text);font-size:16px;-webkit-font-smoothing:antialiased;
+}
+body::before{
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(1200px 700px at 8% -20%,rgba(140,47,36,.045),transparent 60%),
+    radial-gradient(900px 600px at 100% 0%,rgba(30,77,59,.045),transparent 55%),
+    repeating-linear-gradient(0deg,rgba(25,21,16,.014) 0 1px,transparent 1px 3px);
+  mix-blend-mode:multiply;
+}
+main,.foot{position:relative;z-index:1}
+.top{position:relative;z-index:41;background:var(--paper)}
+.tabs{position:sticky;top:0;z-index:40;background:var(--paper)}
+::selection{background:rgba(140,47,36,.16)}
+
+/* ---------- boot ---------- */
+.boot{background:var(--paper)}
+.boot-mark{border:1.5px solid var(--ink);color:var(--ink);border-radius:50%;
+  font:600 30px/1 var(--display);box-shadow:none;animation:none;width:58px;height:58px}
+.boot-title{font:600 26px/1 var(--display);letter-spacing:.42em;margin-left:.42em}
+.boot-sub{color:var(--ink-3);font:400 11px/1 var(--data);letter-spacing:.26em}
+.boot-steps{font:400 11.5px/2.05 var(--data);color:var(--ink-4)}
+.boot-steps li.ok{color:var(--ink-2)}
+.boot-steps li::before{content:"— "}
+
+/* ---------- masthead ---------- */
+.top{
+  border-bottom:3px double var(--ink);background:var(--paper);
+  padding:16px 26px 12px;align-items:baseline;gap:14px;
+}
+.brand .mark{
+  width:30px;height:30px;border:1.5px solid var(--ink);border-radius:50%;
+  display:grid;place-items:center;font:600 15px/1 var(--display);color:var(--ink);background:none;
+}
+.brand .word{font:600 19px/1 var(--display);letter-spacing:.34em;color:var(--ink)}
+.top-meta{font:400 11px/1.6 var(--data);color:var(--ink-3);letter-spacing:.04em;gap:0 18px}
+.top-meta span{white-space:nowrap}
+.top-meta b{font-weight:500;color:var(--ink)}
+.pill{border:1px solid var(--rule-2);border-radius:0;background:none;
+  font:500 9.5px/1 var(--data);letter-spacing:.18em;color:var(--oxblood);padding:6px 9px}
+.pill.paper{border-color:var(--oxblood)}
+
+/* ---------- nav as a printed contents bar ---------- */
+.tabs{background:var(--paper);border-bottom:1px solid var(--rule);padding:0 22px;gap:0}
+.tabs button{
+  font:400 13px/1 var(--display);letter-spacing:.02em;color:var(--ink-3);
+  padding:13px 15px 11px;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;
+}
+.tabs button:hover{color:var(--ink);background:none}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--oxblood);background:none}
+.tabs button::before{content:counter(tab) "  ";counter-increment:tab;font:400 9.5px/1 var(--data);color:var(--ink-4)}
+.tabs{counter-reset:tab}
+
+/* ---------- generic page furniture ---------- */
+.wrap{max-width:1180px;padding:34px 30px 80px}
+.h2,.debate-h h2{
+  font:600 12px/1 var(--data);letter-spacing:.2em;text-transform:uppercase;color:var(--ink-2);
+  padding-bottom:8px;border-bottom:1px solid var(--rule);margin:0 0 16px;
+}
+.lede{font:400 17px/1.62 var(--text);color:var(--ink-2);max-width:70ch}
+.lede b{font-weight:500;color:var(--ink)}
+.caption{font:400 13px/1.6 var(--text);color:var(--ink-3);font-style:italic}
+.card{
+  background:var(--paper-2);border:1px solid var(--rule);border-radius:0;padding:20px 22px;
+  box-shadow:none;
+}
+.card::before{content:"";display:block;height:3px;margin:-20px -22px 16px;
+  background:repeating-linear-gradient(90deg,var(--rule) 0 6px,transparent 6px 12px)}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0;border-top:1px solid var(--rule)}
+.kv>div{border-right:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:12px 14px 13px}
+.kv>div:last-child{border-right:0}
+.kv .k{font:400 9.5px/1.4 var(--data);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-4)}
+.kv .v{font:400 22px/1.15 var(--display);color:var(--ink);margin-top:5px}
+.kv .v small{display:block;font:400 11px/1.4 var(--text);color:var(--ink-3);margin-top:3px}
+
+/* ---------- buttons and inputs ---------- */
+.btn,.tgo,.shock,.exportrow button,.speak,#runFeed{
+  font:500 12px/1 var(--data);letter-spacing:.1em;text-transform:uppercase;
+  border:1px solid var(--ink);border-radius:0;background:none;color:var(--ink);padding:9px 13px;
+  transition:background .14s,color .14s;
+}
+.btn:hover,.tgo:hover,.shock:hover,.exportrow button:hover,.speak:hover,#runFeed:hover{background:var(--ink);color:var(--paper)}
+.btn:disabled,#runFeed:disabled{opacity:.45;background:none;color:var(--ink)}
+input,select,textarea{
+  font:400 13.5px/1.5 var(--text);background:var(--paper-2);color:var(--ink);
+  border:1px solid var(--rule-2);border-radius:0;padding:9px 11px;
+}
+input:focus,select:focus,textarea:focus{outline:1.5px solid var(--ink);outline-offset:-1px;border-color:var(--ink)}
+input::placeholder,textarea::placeholder{color:var(--ink-4);font-style:italic}
+
+/* ---------- the desk: contents column + dossier ---------- */
+.rail{border-right:1px solid var(--rule);background:var(--paper)}
+.rail-head{border-bottom:1px solid var(--rule);padding:16px 16px 14px}
+.rail-head input{border:0;border-bottom:1px solid var(--rule-2);background:none;padding:6px 2px;font-style:italic}
+.rail-sort{gap:12px;margin-top:10px}
+.rail-sort button{
+  font:400 9.5px/1 var(--data);letter-spacing:.16em;text-transform:uppercase;color:var(--ink-4);
+  border:0;border-bottom:1px solid transparent;padding:4px 0;background:none;
+}
+.rail-sort button.on{color:var(--ink);border-bottom-color:var(--ink);background:none}
+.rrow{border-bottom:1px solid rgba(214,201,178,.7);padding:10px 16px;background:none;
+  display:grid;grid-template-columns:1fr auto;gap:2px 8px;transition:background .12s}
+.rrow:hover{background:var(--paper-3)}
+.rrow.on{background:var(--paper-3);box-shadow:inset 3px 0 0 var(--oxblood)}
+.rrow .code{font:500 13px/1.2 var(--data);letter-spacing:.06em;color:var(--ink)}
+.rrow .prob{font:400 15px/1.1 var(--display);color:var(--ink)}
+.rrow .prob.neg{color:var(--oxblood)}
+.rrow .sec{grid-column:1/-1;font:400 11.5px/1.4 var(--text);color:var(--ink-3);font-style:italic}
+.rrow .bar{grid-column:1/-1;height:3px;background:rgba(188,171,142,.35);margin-top:5px;display:block}
+.rrow .bar i{display:block;height:3px;background:var(--green)}
+.rrow .bar.neg i{background:var(--oxblood)}
+.rrow .flag{grid-column:2;justify-self:end;font:500 10px/1 var(--data);color:var(--oxblood)}
+.rail-foot{border-top:1px solid var(--rule);font:400 10.5px/1.65 var(--data);color:var(--ink-3);padding:12px 16px}
+
+/* ---------- name plate ---------- */
+.dossier{padding:0 0 60px}
+.dhead{padding:30px 34px 22px;border-bottom:1px solid var(--rule);align-items:flex-end}
+.dhead .big{font:600 64px/0.92 var(--display);letter-spacing:-.015em;color:var(--ink)}
+.dhead .sub{font:400 13px/1.5 var(--text);color:var(--ink-3);margin-top:8px;font-style:italic}
+.call{text-align:right}
+.call .num{font:600 58px/0.9 var(--display);letter-spacing:-.02em;color:var(--green)}
+.call .num.neg{color:var(--oxblood)}
+.call .lbl{font:400 10px/1.45 var(--data);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-4);margin-top:8px}
+
+/* gauge instead of a glowing bar */
+.meter{margin-top:12px}
+.meter-track{height:8px;background:repeating-linear-gradient(90deg,var(--rule-2) 0 1px,transparent 1px 10px);
+  border-top:1px solid var(--rule-2);border-bottom:1px solid var(--rule-2);position:relative}
+.meter-fill{height:8px;background:linear-gradient(90deg,rgba(30,77,59,.5),var(--green));border:0}
+.meter-fill.neg{background:linear-gradient(90deg,rgba(140,47,36,.5),var(--oxblood))}
+.meter-band{background:rgba(25,21,16,.09);border:0}
+.meter-mid{background:var(--ink);width:1px}
+.meter-dot{background:var(--ink);border:0;width:2px;height:16px;top:-4px}
+.meter-scale{font:400 9.5px/1.5 var(--data);letter-spacing:.08em;color:var(--ink-4);margin-top:6px}
+
+/* ---------- plain words ---------- */
+.plain{padding:26px 34px;border-bottom:1px solid var(--rule);background:var(--paper-2)}
+.plain h3{font:600 11px/1 var(--data);letter-spacing:.22em;text-transform:uppercase;color:var(--oxblood);margin:0 0 12px}
+.plain p{font:400 17.5px/1.62 var(--text);color:var(--ink);margin:0 0 13px;max-width:66ch}
+.plain p:first-of-type{font-size:20px;line-height:1.5}
+.plain p.small{font-size:14.5px;color:var(--ink-2)}
+.plain p.risk{font-size:13px;color:var(--ink-3);font-style:italic;border-top:1px solid var(--rule);padding-top:12px;margin-top:16px}
+.speak{border:0;border-bottom:1px solid var(--ink);padding:4px 0;letter-spacing:.14em}
+
+/* ---------- the numbers strip ---------- */
+.dossier>.kv{border-top:0}
+
+/* ---------- debate as a printed argument ---------- */
+.debate{padding:30px 34px 10px;border-bottom:1px solid var(--rule)}
+.debate-h{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:20px}
+.debate-h h2{border:0;padding:0;margin:0}
+.debate-h .note{font:400 11px/1.4 var(--data);letter-spacing:.08em;color:var(--ink-4);text-transform:uppercase}
+.turn{border:0;border-top:1px solid var(--rule);padding:20px 0 22px;background:none;position:relative}
+.turn:first-of-type{border-top:0}
+.turn .who{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.turn .who .nm{font:600 19px/1 var(--display);color:var(--ink)}
+.turn .who .role{font:400 11.5px/1.4 var(--text);color:var(--ink-3);font-style:italic}
+.turn .who .st{font:500 10.5px/1 var(--data);letter-spacing:.12em;text-transform:uppercase;border:1px solid currentColor;padding:4px 6px}
+.turn .who .st.up{color:var(--green)}
+.turn .who .st.down{color:var(--oxblood)}
+.turn .who .st.flat{color:var(--ink-3)}
+.turn p{font:400 16px/1.62 var(--text);color:var(--ink);margin:0 0 9px;max-width:64ch}
+.turn p.struck{color:var(--ink-4);text-decoration:line-through;text-decoration-thickness:1px}
+.strike{font:400 12px/1.5 var(--data);color:var(--oxblood);border-left:2px solid var(--oxblood);padding:2px 0 2px 9px;margin:0 0 10px}
+.turn.judge{background:var(--paper-3);padding:20px 18px;margin:8px -18px 0;border-top:2px solid var(--ink)}
+.turn.judge .who .nm{font-size:22px}
+.turn.judge p{font-size:17px}
+.tag{border:1px solid currentColor;border-radius:0;font:500 9.5px/1 var(--data);letter-spacing:.12em;padding:4px 6px}
+.tag.red{color:var(--oxblood)}
+
+/* citations as bracketed references, not pills */
+.chip,.lq{
+  font:400 11px/1 var(--data);letter-spacing:.02em;color:var(--ink-2);background:none;
+  border:0;border-bottom:1px dotted var(--rule-2);border-radius:0;padding:2px 1px;margin-right:10px;
+}
+.chip b{font-weight:500;color:var(--ink)}
+.chip:hover,.lq:hover{color:var(--oxblood);border-bottom-color:var(--oxblood);background:none}
+.chip.bad{color:var(--ink-4);text-decoration:line-through}
+.cites{margin:2px 0 12px;display:flex;flex-wrap:wrap;gap:2px 0}
+
+/* ---------- citation ledger as a table ---------- */
+.ledger{padding:26px 34px 40px}
+.ledger .debate-h{margin-bottom:14px}
+.lhead,.lrow{display:grid;grid-template-columns:132px 1fr 150px 74px;gap:12px;align-items:baseline;
+  border-bottom:1px solid var(--rule);padding:9px 0}
+.lhead{font:500 9.5px/1 var(--data);letter-spacing:.16em;text-transform:uppercase;color:var(--ink-4);border-bottom:1.5px solid var(--ink)}
+.lagent{font:400 11px/1.4 var(--data);color:var(--ink-3)}
+.lq{border:0;text-align:left;font-family:var(--text);font-size:13.5px;line-height:1.45;color:var(--ink);font-style:italic}
+.ldoc{font:400 11px/1.4 var(--data);color:var(--ink-3)}
+.lstat{font:500 9.5px/1 var(--data);letter-spacing:.12em;text-transform:uppercase;text-align:right}
+.lstat.ok{color:var(--green)}
+.lstat.bad{color:var(--oxblood)}
+
+/* ---------- first-visit note ---------- */
+.tour{
+  background:var(--paper-3);border-bottom:1px solid var(--rule);
+  font:400 13px/1.5 var(--text);color:var(--ink-2);font-style:italic;gap:8px 16px;padding:12px 34px;
+}
+.tour .tstep b{
+  background:none;border:1px solid var(--ink);border-radius:50%;color:var(--ink);
+  font:500 9px/1 var(--data);width:15px;height:15px;
+}
+.tour .tgo{font-style:normal;border-color:var(--rule-2);color:var(--ink)}
+.tour .tx{color:var(--ink-4);font-size:17px}
+.tour .tx:hover{color:var(--oxblood)}
+
+/* ---------- feed, verification, method, book ---------- */
+.composer textarea{min-height:112px;font-style:normal}
+.shocks{gap:8px}
+.shock{text-align:left;text-transform:none;letter-spacing:0;font:400 13px/1.4 var(--text);padding:10px 12px}
+.shock b{display:block;font:500 9.5px/1 var(--data);letter-spacing:.14em;text-transform:uppercase;color:var(--oxblood);margin-bottom:5px}
+.hint{font:400 12.5px/1.6 var(--text);color:var(--ink-3);font-style:italic}
+
+.diff{border:1px solid var(--rule-2);border-left:3px solid var(--ink);background:var(--paper-2);padding:16px 18px}
+.diff.ok{border-left-color:var(--green);background:var(--paper-2)}
+.diff.bad{border-left-color:var(--oxblood);background:var(--paper-2)}
+.diff.warn{border-left-color:var(--ochre);background:var(--paper-2)}
+.diff h4{font:500 9.5px/1 var(--data);letter-spacing:.2em;color:var(--ink-4)}
+.diff p{font:400 15px/1.6 var(--text);color:var(--ink)}
+.dbadge{border-radius:0;font:500 9.5px/1 var(--data);letter-spacing:.14em}
+.dbadge.ok{background:none;border:1px solid var(--green);color:var(--green)}
+.dbadge.bad{background:none;border:1px solid var(--oxblood);color:var(--oxblood)}
+.dbadge.warn{background:none;border:1px solid var(--ochre);color:var(--ochre)}
+.dmoves li{font:400 12.5px/1.6 var(--data);color:var(--ink)}
+.why{font:400 12.5px/1.55 var(--text);color:var(--oxblood)}
+.why.ev{font:400 11.5px/1.6 var(--data);color:var(--ink-3)}
+
+.vrow{border-bottom:1px solid var(--rule);background:none}
+.vrow .vtitle{font:400 14px/1.5 var(--text);color:var(--ink)}
+.vfilter button,.vstats .v{font-family:var(--data)}
+.vfilter button{border:1px solid var(--rule-2);border-radius:0;background:none;font:400 10px/1 var(--data);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);padding:6px 9px}
+.vfilter button.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.vstats .v{font:400 20px/1.1 var(--display);color:var(--ink)}
+
+.methgrid{gap:0;border:1px solid var(--rule)}
+.methcard{border:0;border-right:1px solid var(--rule);background:var(--paper-2);border-radius:0;padding:20px 22px}
+.methcard:last-child{border-right:0}
+.methcard h4{font:500 10px/1 var(--data);letter-spacing:.18em;text-transform:uppercase;color:var(--green)}
+.methcard.not h4{color:var(--oxblood)}
+.methcard li{font:400 14.5px/1.6 var(--text);color:var(--ink-2)}
+.method h3{font:600 12px/1 var(--data);letter-spacing:.2em;text-transform:uppercase;color:var(--ink-2);border-bottom:1px solid var(--rule);padding-bottom:8px}
+.method li{font:400 15.5px/1.62 var(--text);color:var(--ink-2)}
+.method p{font:400 15.5px/1.62 var(--text);color:var(--ink-2)}
+
+.exportrow button{letter-spacing:.1em}
+.lim{border-bottom:1px solid var(--rule)}
+.lim .k{font:400 12px/1.4 var(--text);color:var(--ink-2)}
+.lim .lv{font:400 12.5px/1.4 var(--data);color:var(--ink)}
+.lbar{background:rgba(188,171,142,.35)}
+.lbar i{background:var(--ink)}
+.lbar.warn i{background:var(--ochre)}
+
+/* ---------- source drawer ---------- */
+.cite-panel{background:rgba(25,21,16,.42)}
+.cite-card{background:var(--paper-2);border:1px solid var(--ink);border-radius:0;box-shadow:0 24px 60px rgba(25,21,16,.28)}
+.cite-card .src{font:500 9.5px/1 var(--data);letter-spacing:.18em;text-transform:uppercase;color:var(--ink-4);border-bottom:1px solid var(--rule);padding-bottom:10px;margin-bottom:14px}
+.cite-card .body,.cite-card p{font:400 15.5px/1.72 var(--text);color:var(--ink)}
+.cite-card mark,.cite-card .hl{background:rgba(140,47,36,.13);color:var(--ink);box-shadow:inset 0 -1px 0 var(--oxblood)}
+.cite-card .close{border:1px solid var(--rule-2);border-radius:0;font:400 10.5px/1 var(--data);letter-spacing:.14em;text-transform:uppercase;padding:8px 11px}
+
+/* ---------- folio ---------- */
+.foot{border-top:3px double var(--ink);font:400 10.5px/1.6 var(--data);color:var(--ink-3);padding:14px 26px;letter-spacing:.03em;background:var(--paper)}
+
+/* ---------- motion: typesetting, not glow ---------- */
+@keyframes inkfade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.turn,.diff,.card,.dhead{animation:inkfade .42s ease both}
+.debate-h h2{position:relative}
+@keyframes ruledraw{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.debate-h h2::after{content:"";position:absolute;left:0;bottom:-8px;width:100%;height:1px;background:var(--ink);transform-origin:left;animation:ruledraw .5s ease both}
+@media (prefers-reduced-motion:reduce){.turn,.diff,.card,.dhead,.debate-h h2::after{animation:none}}
+
+/* ---------- phone ---------- */
+@media (max-width:900px){
+  .wrap{padding:22px 16px 60px}
+  .dhead{padding:20px 16px 16px}
+  .dhead .big{font-size:44px}
+  .call .num{font-size:40px}
+  .plain,.debate,.ledger{padding-left:16px;padding-right:16px}
+  .turn.judge{margin-left:-8px;margin-right:-8px;padding:16px 12px}
+  .lhead,.lrow{grid-template-columns:1fr 62px;gap:6px}
+  .lhead span:nth-child(3),.lrow .ldoc{display:none}
+  .kv>div{padding:10px 11px}
+}
+@media (max-width:560px){
+  .top{padding:12px 14px 10px}
+  .brand .word{font-size:16px;letter-spacing:.26em}
+  .top-meta{font-size:10px}
+  .tabs{padding:0 8px;overflow-x:auto}
+  .tabs button{padding:11px 9px 9px;font-size:12px}
+  .dhead .big{font-size:36px}
+  .call .num{font-size:34px}
+  .tour{padding:10px 14px}
+}
+
+/* kill the dark-theme status dots and radii that survived the remap */
+.turn::before,.turn .who::before,.who::before{content:none!important;display:none!important}
+.kv>div,.card,.cite-card,.shock,.chip{border-radius:0!important}
+
+/* ---- pass 2: leftovers the token remap could not reach ---- */
+.composer textarea,.composer input,.composer select{background:var(--paper-2);color:var(--ink);border:1px solid var(--rule-2);border-radius:0}
+.composer textarea:focus{outline:1.5px solid var(--ink);outline-offset:-1px}
+.item,.vlist .vrow,.vrow{border:0;border-top:1px solid var(--rule);border-radius:0;background:none;padding:13px 0;box-shadow:none}
+.item .txt{color:var(--ink-2);font:400 15px/1.6 var(--text)}
+.item .why,.item .why.ev{font-family:var(--text)}
+.vlist{border-top:1px solid var(--ink)}
+.evchip,.chip.tiny,.vmeta span,.tag{border-radius:0}
+.evchip{font:400 11px/1 var(--data);border:1px solid var(--rule-2);background:none;color:var(--ink-2);padding:4px 6px}
+.item .item-h,.item .head{border:0}
+.vlist .vrow .vtitle{font:500 15px/1.4 var(--data);color:var(--ink)}
+.vlist .vrow .vmeta{font:400 11px/1.5 var(--data);color:var(--ink-4)}
+.vlist .vrow .vreason{font:400 14px/1.55 var(--text);color:var(--oxblood);font-style:italic}
+.vlist .vrow .vside{border-left:1px solid var(--rule);padding-left:14px}
+.foot{border-top:3px double var(--ink)}
+
+/* ---- pass 3 ---- */
+.grid2,.grid3{align-items:start}
+code{font:400 .9em/1 var(--data);background:none;padding:0;margin:0;color:var(--ink);border-bottom:1px solid var(--rule-2)}
+.wrap code,.method code{white-space:nowrap}
+
+/* ---- pass 4: rail selection, tour line, phone alignment ---- */
+.rrow.on{border:0;border-bottom:1px solid rgba(214,201,178,.7);box-shadow:inset 3px 0 0 var(--oxblood);outline:0}
+.rrow:focus,.rrow:focus-visible{outline:0}
+.tour{font-size:12.5px;gap:6px 12px}
+.tour .tgo{padding:5px 9px;font-size:10.5px;letter-spacing:.08em}
+@media (max-width:1200px){.tour .tstep:nth-of-type(2){display:none}}
+@media (max-width:900px){
+  .dhead{align-items:flex-start;text-align:left}
+  .dhead .call{text-align:left;margin-top:14px}
+  .dhead .big{font-size:52px}
+  .call .num{font-size:46px}
+  .meter{max-width:420px}
+}
+@media (max-width:560px){
+  .tabs button{padding:10px 8px 8px;font-size:11.5px;letter-spacing:0}
+  .tabs button::before{font-size:8.5px}
+  .dhead .big{font-size:40px}
+  .call .num{font-size:38px}
+}
