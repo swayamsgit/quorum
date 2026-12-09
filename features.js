@@ -52,6 +52,18 @@ export function sentimentOf(text) {
 export function prepare(dataset, triaged) {
   const dates = dataset.dates;
   const N = dates.length;
+  if (!dataset.index || !Array.isArray(dataset.index.close)) throw new Error('prepare: dataset.index.close must be an array');
+  if (dataset.index.close.length !== N) {
+    throw new Error(`prepare: index series is ${dataset.index.close.length} long, expected ${N} sessions`);
+  }
+  for (const c of dataset.companies) {
+    if (!Array.isArray(c.c) || c.c.length !== N) {
+      throw new Error(`prepare: company ${c.code} price series is ${Array.isArray(c.c) ? c.c.length : 'missing'}, expected ${N} sessions`);
+    }
+    if (!Array.isArray(c.v) || c.v.length !== N) {
+      throw new Error(`prepare: company ${c.code} volume series is ${Array.isArray(c.v) ? c.v.length : 'missing'}, expected ${N} sessions`);
+    }
+  }
   const index = dataset.index.close;
 
   // fundamentals timeline from parsed filings
