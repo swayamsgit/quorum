@@ -427,6 +427,18 @@ function renderBook() {
       <div class="caption">Every limit is enforced while the book is built, not checked afterwards. When a limit binds, the desk stops adding to it rather than trimming the position later.</div>
     </div>
 
+    <p class="h2" style="margin-top:28px">what a shock does, and what the 8% rule does next</p>
+    <div class="card" style="padding:0">
+      <table><thead><tr><th>shock to every held name</th><th class="n">book impact</th><th class="n">drawdown from high</th><th>drawdown rule</th></tr></thead>
+      <tbody>${(p.stress || []).map((r) => `<tr>
+        <td>${(r.shock * 100).toFixed(0)}%</td>
+        <td class="n">${(r.impact * 100).toFixed(1)}%</td>
+        <td class="n">${(r.drawdown * 100).toFixed(1)}%</td>
+        <td>${r.breaker ? 'tripped: next rebalance runs at half size' : 'clear: book stays at full size'}</td>
+      </tr>`).join('')}</tbody></table>
+    </div>
+    <div class="caption">The rule is a size cut at the next rebalance, not a stop-loss: a shock past 8% halves what the book may hold instead of selling into the fall. Applied to today's six names at their current weights.</div>
+
     <p class="h2" style="margin-top:28px">held now, as of ${esc(state.desk.meta.asOf)}</p>
     <div class="card" style="padding:0">
       <table><thead><tr><th>code</th><th>sector</th><th class="n">weight</th><th class="n">call</th><th class="n">rev growth</th><th class="n">60s excess</th><th>feed</th></tr></thead>
