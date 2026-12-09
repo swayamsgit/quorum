@@ -170,6 +170,16 @@ check('weights and cash sum to one', () => {
   near(invested + desk.portfolio.cash, 1, 1e-9, 'invested + cash');
   ok(desk.portfolio.cash >= 0, 'cash cannot be negative');
 });
+check('a shock past the 8% breaker halves the book, a smaller one does not', () => {
+  const rows = desk.portfolio.stress;
+  ok(Array.isArray(rows) && rows.length >= 3, 'the book must carry a stress table');
+  for (const r of rows) {
+    near(r.impact, desk.portfolio.holdings.reduce((s, h) => s + h.w, 0) * r.shock, 1e-12, `${r.shock} impact`);
+    eq(r.breaker, r.drawdown < -desk.portfolio.limits.drawdownBreaker, `${r.shock} breaker state`);
+    eq(r.nextBudget, r.breaker ? 0.5 : 1, `${r.shock} next budget`);
+  }
+  ok(rows.some((r) => !r.breaker) && rows.some((r) => r.breaker), 'the table must show both sides of the breaker');
+});
 check('a refused or hyped name never reaches the book', () => {
   const held = new Set(desk.portfolio.holdings.map((h) => h.code));
   for (const c of desk.companies) {
