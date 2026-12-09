@@ -1,0 +1,13 @@
+# Quorum paper book, as of 2026-10-02 — paper only, no brokerage, no orders
+# backtest window 370 sessions
+# guardrailed: Sharpe 2.3191, max drawdown -5.80%, annualised 38.53%
+# naive control: Sharpe 1.5026, max drawdown -11.89%, annualised 29.37%
+# limits: 6 names, 20.00% per position, 35.00% per sector, 8.00% drawdown breaker
+# cash 0.0000
+code,sector,weight,probability
+A20,"Oil, Gas & Energy",0.1667,0.5910
+A02,Banks,0.1667,0.5641
+A37,Information Technology,0.1667,0.5615
+A35,Capital Goods,0.1667,0.5556
+A23,Capital Goods,0.1667,0.5546
+A10,Chemicals,0.1667,0.5539
