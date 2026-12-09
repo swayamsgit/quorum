@@ -19,7 +19,8 @@ export function triageSummary(triaged, dataset) {
       const d = triaged.byId.get(id);
       return d && ['unverified', 'coordinated', 'quarantined'].includes(d.status);
     });
-    const clean = dataset.documents.filter((d) => !planted.has(d.id));
+    // items the reader adds at run time are not part of the graded set
+    const clean = dataset.documents.filter((d) => !planted.has(d.id) && !String(d.id).startsWith('USR-'));
     const falsePositives = clean.filter((d) => {
       const x = triaged.byId.get(d.id);
       return x && ['unverified', 'coordinated', 'quarantined'].includes(x.status);
@@ -37,7 +38,7 @@ export function triageSummary(triaged, dataset) {
       recall: caught.length / planted.size,
     };
   }
-  return { by, scorecard, flagged: triaged.flagged.slice(0, 60) };
+  return { by, scorecard, flagged: triaged.flagged.slice(0, 400) };
 }
 
 export function runDesk(dataset, opts = {}) {
