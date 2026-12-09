@@ -124,7 +124,20 @@ function findBursts(docs) {
 }
 
 // Triage every document once per dataset load.
+// Boundary check: everything downstream assumes a corpus of text documents on a
+// dated price series. Fail with the document named rather than letting an
+// undefined surface later as a number computed from nothing.
+function validate(dataset) {
+  if (!dataset || !Array.isArray(dataset.documents)) throw new Error('triage: dataset.documents must be an array');
+  if (!Array.isArray(dataset.dates) || !dataset.dates.length) throw new Error('triage: dataset.dates is empty');
+  for (const d of dataset.documents) {
+    if (!d || typeof d.id !== 'string' || !d.id) throw new Error('triage: a document is missing its id');
+    if (typeof d.text !== 'string') throw new Error(`triage: document ${d.id} has no text`);
+  }
+}
+
 export function triage(dataset) {
+  validate(dataset);
   const idx = buildIndex(dataset);
   const bursts = findBursts(dataset.documents);
   const burstOf = new Map();
