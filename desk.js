@@ -8,6 +8,15 @@ import { judge } from './judge.js';
 import { backtest, buildPortfolio } from './portfolio.js';
 import { narrate } from './narrate.js';
 
+/**
+ * Scorecard for the verification pass.
+ * @param {object} triaged  output of triage(dataset)
+ * @param {object} dataset  the corpus, including ground_truth labels
+ * @returns {{by: object, scorecard: object|null, flagged: object[]}} counts per status,
+ *   plus precision and recall against the labels when the dataset carries them.
+ * Non-obvious: items the reader adds at run time (ids starting USR-) are excluded from
+ * the clean set, so a judge pasting into the feed cannot move the scorecard.
+ */
 export function triageSummary(triaged, dataset) {
   const by = { admissible: 0, corroborated: 0, unverified: 0, coordinated: 0, quarantined: 0 };
   for (const d of triaged.docs) by[d.status] = (by[d.status] || 0) + 1;
@@ -41,6 +50,15 @@ export function triageSummary(triaged, dataset) {
   return { by, scorecard, flagged: triaged.flagged.slice(0, 400) };
 }
 
+/**
+ * Run the whole desk once: verify the feed, parse the filings, fit walk-forward,
+ * hold the debate, judge it, size the paper book and write the plain-language note.
+ * @param {object} dataset  corpus + price series (see SCHEMA.md)
+ * @param {{portfolioCache?: object}} [opts]  pass a cached book to skip the backtests
+ * @returns {object} meta, triage summary, calibration, portfolio and per-company verdicts
+ * Non-obvious: every number is computed here and nowhere else, so this is the single
+ * entry point the tests and the site both call. It is pure apart from runMs.
+ */
 export function runDesk(dataset, opts = {}) {
   const t0 = Date.now();
   const triaged = triage(dataset);
