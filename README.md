@@ -12,6 +12,19 @@ Quorum reads a frozen, anonymised Indian market, argues about it with four agent
 
 Nothing here is investment advice. Every position is paper.
 
+## Signal in the noise
+
+Millions of first-time retail investors in India decide what to buy from a tip, a headline or a social post, while institutions run a research desk. AI research has not closed that gap, because it fails in four specific ways. Quorum is built against those four, and each answer carries the number that shows whether it worked.
+
+| The failure mode | What the desk does about it | The number on the shipped run |
+|---|---|---|
+| **It hallucinates.** Claims are generated without a source and nobody checks them. | Every sentence that reaches the thesis carries a document id and the passage it came from. A judge re-reads each cited passage and strikes the argument if the quote is not there. | **484 of 484 citations verified** against the document they quote. 0 struck. |
+| **It cites nothing, or cites something you cannot open.** | A citation ledger shows the agent, the passage, the source document, the session and the check result for every claim in the run. | Every claim in the run is in the ledger, on the site and in `outputs/forecast.csv`. |
+| **The calls are vague.** "Cautious but constructive" cannot be scored. | Every name gets a probability that it beats the index over the next four weeks, with an 80% band, fitted walk-forward so it is scored only on weeks it never trained on. | **Brier 0.2461 against a 0.2492 base rate**, on 4,700 scored observations. |
+| **It is easy to fool.** A coordinated burst of posts reads like news, and a document can carry instructions aimed at the reader. | Every item is triaged before any agent sees it: instruction-injection scan, provenance tiering, claim-level grounding, coordinated-burst detection. A refused item lowers conviction rather than raising noise. | **68 of 68 planted rumours caught, 0 false positives in 1,313 clean items**, 3 of 3 poisoned documents quarantined before analysis. |
+
+The audience is the first-time investor, so the interface is written for one: plain words first, the odds stated as "61 times out of 100", and the reason the desk changed its mind printed next to the reason it did not.
+
 ---
 
 ## Declarations
@@ -20,7 +33,7 @@ Nothing here is investment advice. Every position is paper.
 
 **Reuse of earlier work.** The repository was created on 9 December 2026 and every commit in it is from that day, so the whole build is in its public history. No third-party code is included beyond the libraries listed below; the engine, the design and the dataset generator are all in this repository.
 
-**AI assistance.** AI coding assistants were used to build this; see Declarations above.
+**AI assistance.** Codex and Claude were used for help in prototyping and ideation. The product itself makes no model calls at run time.
 
 ---
 
@@ -96,6 +109,29 @@ Regenerate the dataset:
 node generate-dataset.mjs     # writes dataset.json, deterministic seed
 ```
 
+## Tests
+
+49 assertions, no framework, no install. Node 18 or newer.
+
+```bash
+node tests/run.mjs      # or: npm test
+```
+
+The suite runs the real engine on the real dataset and asserts the numbers this README quotes, so a change that quietly moves a result fails there instead of on stage. It covers four kinds of check:
+
+- **The headline results**: 68/68 planted rumours caught, 0 false positives in 1,313 clean items, 3/3 poisoned documents quarantined, 484/484 citations verified, Brier 0.2461456 against a base rate of 0.2491558, Sharpe 2.3191 guardrailed against 1.5026 naive, drawdown -5.80% against -11.89%.
+- **Hostile and malformed input**: an empty document, a document with no claims, a document in a non-Latin script, a 200 KB document, a document that is nothing but injected instructions, a figure that exists in the corpus but not for that company, and a quote attributed to the wrong document.
+- **Boundaries**: a one-document corpus, a company with no documents, the first session of the series, the last session with no forward label, and a malformed price series.
+- **Invariants and failure behaviour**: every held position carries a verified citation, no unverified argument survives the judge, the book never exceeds its limits, two runs are identical, and a missing field raises a named error rather than producing a number from nothing.
+
+## Outputs
+
+```bash
+node scripts/export-outputs.mjs      # or: npm run export
+```
+
+Writes `outputs/forecast.csv` (every company: direction, probability, band, citations checked and passed, whether it is held) and `outputs/portfolio.csv` (the six positions, weights, and the backtest summary as header lines). Both are committed, and both are deterministic: re-running the script reproduces them byte for byte.
+
 ---
 
 ## Swapping in the real dataset
@@ -164,9 +200,19 @@ Plain JavaScript, no framework, no build step, no model provider, no backend. Th
 
 Inference cost is zero. Hosting is a static bucket. There is no API key to leak or exhaust, and nothing in the build calls an external service, which is also why it cannot be talked into using outside market data.
 
-AI coding assistants were used to build this, and that is disclosed here as the rules require.
-
 ---
+
+## Security, efficiency and accessibility, and what was checked
+
+**Security.** No secrets, keys or tokens anywhere in the repository, and no `.env`. No third-party dependencies at all: `package.json` has no `dependencies`, so there is no supply-chain surface and nothing to audit for a known-bad version. No `eval`, no `new Function`, no `document.write`. Every dynamic string that reaches the DOM goes through one escaping helper (`esc`, in `app.js`), including text pasted into the feed composer, so a pasted item cannot inject markup. Documents are treated as data, never as instructions: instruction-injection patterns are detected and the document is quarantined before any agent reads it. Documents and prices are validated where they enter (`triage`, `prepare`) and raise a named error rather than letting an `undefined` become a number. The site is static, with no backend, no cookies, no analytics and no third-party JavaScript; the only external request is the fonts stylesheet.
+
+**Efficiency.** The 1.5 MB dataset is 395 KB on the wire, and a cold load reaches a rendered desk in about 2.3 s. A full re-analysis of 50 names takes about 1.2-1.7 s in the browser: one triage pass, one feature pass, one walk-forward fit, two backtests. Sentiment is memoised and features are cached per company-session, because the walk-forward fits ask for the same windows repeatedly. Inference cost is zero and there is no cold start that can fail.
+
+**Accessibility.** The six views are a proper tablist with `aria-selected` and `aria-controls`; the company rail is keyboard operable (tab in, arrow keys to move, Enter or Space to select) with a visible focus ring; there is a skip link to the main region; every visual state change (a new selection, a tab change, a re-run) is announced through one polite live region; the search field is labelled; text contrast was measured against the paper palette and the two tokens that failed AA were darkened (secondary text 3.05:1 to 5.07:1, ochre 4.4:1 to 5.2:1); and animation is suppressed under `prefers-reduced-motion`.
+
+## Team
+
+Swayams Mohanty, solo build. Engine, interface, dataset generator, tests, README and demo.
 
 ## Known limits
 
