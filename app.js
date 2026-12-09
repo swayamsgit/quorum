@@ -12,6 +12,13 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const fmtP = (x) => (x * 100).toFixed(1) + '%';
 const pctInt = (x) => Math.round(x * 100) + '%';
+// One polite live region for anything a sighted user learns from a visual change:
+// a new selection, a re-run finishing, a refused item.
+function announce(text) {
+  const el = document.getElementById('status');
+  if (el && text) el.textContent = text;
+}
+
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 const SECTOR_SHORT = {
@@ -120,7 +127,7 @@ function renderRail() {
   $('#railList').innerHTML = list.map((c) => {
     const w = Math.max(2, Math.round(c.prob * 100));
     const neg = c.prob < 0.5;
-    return `<div class="rrow ${c.code === state.selected ? 'on' : ''}" data-code="${c.code}">
+    return `<div class="rrow ${c.code === state.selected ? 'on' : ''}" data-code="${c.code}" role="button" tabindex="0" aria-current="${c.code === state.selected}" aria-label="${c.code}, ${Math.round(c.prob * 100)}% chance it beats the index over the next four weeks${c.held ? ', held' : ''}">
       <span class="code">${c.code}</span>
       <span class="prob ${neg ? 'neg' : ''}">${Math.round(c.prob * 100)}%</span>
       <span class="sec">${esc(short(c.sector))}${c.held ? ' <em style="color:#1E4D3B;font-style:normal">· held</em>' : ''}</span>
@@ -128,15 +135,32 @@ function renderRail() {
       ${c.features.hype ? '<span class="flag" title="unverified or coordinated items active">!</span>' : ''}
     </div>`;
   }).join('');
-  $$('#railList .rrow').forEach((r) => r.addEventListener('click', () => {
-    state.selected = r.dataset.code;
+  const select = (code) => {
+    state.selected = code;
     renderRail(); renderDossier();
+    announce(`${code} selected. ${$('#dossier .big')?.textContent?.trim() || ''}`.trim());
     document.querySelector('.dossier').scrollTop = 0;
     if (window.matchMedia('(max-width:900px)').matches) {
       const d = document.querySelector('.dossier');
       if (d) d.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
-  }));
+    // focus follows the selection so a keyboard reader stays in the rail
+    const row = document.querySelector(`#railList .rrow[data-code="${code}"]`);
+    if (row) row.focus({ preventScroll: true });
+  };
+  $$('#railList .rrow').forEach((r) => {
+    r.addEventListener('click', () => select(r.dataset.code));
+    r.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(r.dataset.code); }
+      else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        const rows = [...document.querySelectorAll('#railList .rrow')];
+        const at = rows.indexOf(r);
+        const next = rows[Math.max(0, Math.min(rows.length - 1, at + (e.key === 'ArrowDown' ? 1 : -1)))];
+        if (next) next.focus();
+      }
+    });
+  });
   const held = state.desk.portfolio.holdings.length;
   $('#railFoot').innerHTML = `${state.desk.companies.length} names · ${state.desk.triage.by.admissible + state.desk.triage.by.corroborated} usable items<br>${held} in the book · as of ${state.desk.meta.asOf}`;
 }
@@ -939,12 +963,17 @@ function renderAll() {
     <span>sealed: <b>${m.sealed_weeks} weeks</b></span>
     <span>${m.companies} names · ${m.documents} documents</span>
     <span>citations verified <b>${v}/${t}</b></span>`;
-  $('#footStats').textContent = `run in ${m.runMs || '—'} ms · zero inference cost · dataset ${m.dataset_kind || 'synthetic stand-in'}`;
+  const fs = $('#footStats');
+  if (fs) fs.textContent = `run in ${m.runMs || '—'} ms · zero inference cost · dataset ${m.dataset_kind || 'synthetic stand-in'}`;
 }
 
 function setTab(name) {
   state.tab = name;
-  $$('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
+  $$('#tabs button').forEach((b) => {
+    b.classList.toggle('on', b.dataset.tab === name);
+    b.setAttribute('aria-selected', String(b.dataset.tab === name));
+  });
+  announce(`${name} view`);
   $$('.view').forEach((v) => v.classList.toggle('on', v.id === 'view-' + name));
 }
 
