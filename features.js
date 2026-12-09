@@ -1,0 +1,152 @@
+// Quorum — reads the corpus into numbers. Filings are parsed from their text, so
+// the desk works on documents rather than a tidy table: swap the dataset and the
+// same parser runs on the organisers' bundle.
+import { mean, sd, clamp } from './core.js';
+
+const num = (s) => Number(String(s).replace(/,/g, ''));
+
+export function parseFiling(text) {
+  const out = {};
+  let m;
+  if ((m = /Revenue from operations for the quarter was ₹([\d,.]+) crore, (up|down) ([\d.]+)% year on year/.exec(text))) {
+    out.revenue = num(m[1]);
+    out.revYoY = (m[2] === 'down' ? -1 : 1) * Number(m[3]);
+  }
+  if ((m = /EBITDA was ₹([\d,.]+) crore at a ([\d.]+)% margin/.exec(text))) {
+    out.ebitda = num(m[1]);
+    out.margin = Number(m[2]);
+  }
+  if ((m = /Profit after tax was ₹([\d,.]+) crore, (up|down) ([\d.]+)% year on year/.exec(text))) {
+    out.pat = num(m[1]);
+    out.patYoY = (m[2] === 'down' ? -1 : 1) * Number(m[3]);
+  }
+  if ((m = /Trade receivables stood at ₹([\d,.]+) crore(?:, up ([\d.]+)% year on year, faster than revenue growth)?/.exec(text))) {
+    out.receivables = num(m[1]);
+    out.recvGrowth = m[2] ? Number(m[2]) : null;
+  }
+  if ((m = /Order book at the end of the quarter was ₹([\d,.]+) crore/.exec(text))) out.orderBook = num(m[1]);
+  if ((m = /Management guidance: (.*?)\.$/.exec(text))) out.guidance = m[1];
+  out.parsed = Object.keys(out).length > 2;
+  return out;
+}
+
+const POS = new Set(('beat ahead growth grew strong record expansion healthy upgrade profit improved wins order margin resilient demand ' +
+  'outperform positive raise confident clean steady').split(' '));
+const NEG = new Set(('miss below weak decline fell loss downgrade concern pressure stress slower slump fraud probe default ' +
+  'negative cut warning risk delay collapse').split(' '));
+
+export function sentimentOf(text) {
+  const t = (text || '').toLowerCase().split(/[^a-z]+/);
+  let p = 0, n = 0;
+  for (const w of t) { if (POS.has(w)) p++; if (NEG.has(w)) n++; }
+  if (!p && !n) return 0;
+  return clamp((p - n) / (p + n + 1.5), -1, 1);
+}
+
+// Pre-compute everything the model needs, once per dataset.
+export function prepare(dataset, triaged) {
+  const dates = dataset.dates;
+  const N = dates.length;
+  const index = dataset.index.close;
+
+  // fundamentals timeline from parsed filings
+  const fundByCompany = new Map();
+  for (const d of dataset.documents) {
+    if (d.type !== 'filing' || !d.company) continue;
+    const p = parseFiling(d.text);
+    if (!p.parsed) continue;
+    if (!fundByCompany.has(d.company)) fundByCompany.set(d.company, []);
+    fundByCompany.get(d.company).push({ ...p, day: dates.indexOf(d.date), docId: d.id, date: d.date });
+  }
+  for (const arr of fundByCompany.values()) arr.sort((a, b) => a.day - b.day);
+
+  // documents bucketed by company and day for fast lookups
+  const docsByCompany = new Map();
+  for (const d of triaged.docs) {
+    if (!d.company) continue;
+    if (!docsByCompany.has(d.company)) docsByCompany.set(d.company, []);
+    docsByCompany.get(d.company).push({ ...d, day: Math.max(0, dates.indexOf(d.date)) });
+  }
+  for (const arr of docsByCompany.values()) arr.sort((a, b) => a.day - b.day);
+
+  const companies = dataset.companies.map((c) => {
+    const rets = new Array(N).fill(0);
+    for (let i = 1; i < N; i++) rets[i] = c.c[i] / c.c[i - 1] - 1;
+    return { ...c, rets, fund: fundByCompany.get(c.code) || [], docs: docsByCompany.get(c.code) || [] };
+  });
+
+  return { dates, index, N, companies, indexRets: index.map((v, i) => (i ? v / index[i - 1] - 1 : 0)) };
+}
+
+export function fundamentalsAt(company, i) {
+  let q = null, prev = null, prior = null;
+  for (const f of company.fund) {
+    if (f.day <= i) { prior = prev; prev = q; q = f; }
+  }
+  if (!q) return null;
+  const marginDelta = prior && q.margin != null && prior.margin != null ? q.margin - prior.margin : 0;
+  const recvGap = q.recvGrowth != null && q.revYoY != null ? q.recvGrowth - q.revYoY : 0;
+  return { ...q, marginDelta, recvGap, quartersAgo: i - q.day };
+}
+
+export function featuresAt(ctx, ci, i) {
+  const c = ctx.companies[ci];
+  const { index } = ctx;
+  const px = c.c[i];
+  const px20 = c.c[Math.max(0, i - 20)];
+  const px60 = c.c[Math.max(0, i - 60)];
+  const ix = index[i], ix20 = index[Math.max(0, i - 20)], ix60 = index[Math.max(0, i - 60)];
+  const mom20 = px / px20 - 1 - (ix / ix20 - 1);
+  const mom60 = px / px60 - 1 - (ix / ix60 - 1);
+  const win = [];
+  for (let k = Math.max(1, i - 59); k <= i; k++) win.push(c.rets[k]);
+  const vol60 = sd(win) * Math.sqrt(252);
+  let hi = -Infinity;
+  for (let k = Math.max(0, i - 60); k <= i; k++) hi = Math.max(hi, c.c[k]);
+  const dd60 = px / hi - 1;
+  const vShort = mean(c.v.slice(Math.max(0, i - 4), i + 1));
+  const vLong = mean(c.v.slice(Math.max(0, i - 59), i + 1)) || 1;
+  const volSurge = vShort / vLong;
+
+  const f = fundamentalsAt(c, i);
+  const fundScore = f
+    ? 0.45 * clamp((f.revYoY || 0) / 20, -1.5, 1.5) +
+      0.30 * clamp((f.patYoY || 0) / 25, -1.5, 1.5) +
+      0.25 * clamp((f.marginDelta || 0) / 2.5, -1.5, 1.5)
+    : 0;
+
+  // sentiment over the last 45 sessions, weighted by how much we trust the source
+  let sw = 0, ssum = 0, hype = 0, flaggedRecent = 0;
+  for (const d of c.docs) {
+    if (d.day > i) break;
+    if (d.day < i - 45) continue;
+    if (d.status === 'quarantined') continue;
+    if (['unverified', 'coordinated'].includes(d.status)) { if (d.day >= i - 15) flaggedRecent++; continue; }
+    const w = d.tier === 1 ? 1 : d.tier === 2 ? 0.8 : 0.3;
+    const s = sentimentOf(d.text);
+    ssum += s * w; sw += w;
+  }
+  const senti = sw ? ssum / sw : 0;
+  hype = flaggedRecent > 0 ? 1 : 0;
+
+  return {
+    i, code: c.code, sector: c.sector,
+    mom20, mom60, vol60, dd60, volSurge, fundScore, senti, hype,
+    recvGap: f ? f.recvGap : 0, revYoY: f ? f.revYoY : null, patYoY: f ? f.patYoY : null,
+    margin: f ? f.margin : null, marginDelta: f ? f.marginDelta : 0,
+    flaggedRecent, fund: f, px,
+  };
+}
+
+// forward excess return label over 20 sessions
+export function labelAt(ctx, ci, i, horizon = 20) {
+  const c = ctx.companies[ci];
+  if (i + horizon >= ctx.N) return null;
+  const cr = c.c[i + horizon] / c.c[i] - 1;
+  const ir = ctx.index[i + horizon] / ctx.index[i] - 1;
+  return cr > ir ? 1 : 0;
+}
+
+export const FEATURES = [
+  'mom20', 'mom60', 'vol60', 'dd60', 'volSurge', 'fundScore', 'senti', 'recvGap', 'hype',
+];
