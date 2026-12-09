@@ -12,6 +12,8 @@ Quorum reads a frozen, anonymised Indian market, argues about it with four agent
 
 Nothing here is investment advice. Every position is paper.
 
+**Education, not advice.** Quorum is a demonstration of a research pipeline. Every position is paper, no brokerage is connected, no order is ever sent, and no return is promised. The probabilities it prints are forecasts on a frozen dataset, not recommendations.
+
 ## Signal in the noise
 
 Millions of first-time retail investors in India decide what to buy from a tip, a headline or a social post, while institutions run a research desk. AI research has not closed that gap, because it fails in four specific ways. Quorum is built against those four, and each answer carries the number that shows whether it worked.
