@@ -1,0 +1,9 @@
+/*
+  Access-Control-Allow-Origin: *
+  X-Content-Type-Options: nosniff
+
+/*.js
+  Cache-Control: no-store
+
+/*.css
+  Cache-Control: no-store
