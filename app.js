@@ -24,11 +24,13 @@ const short = (s) => SECTOR_SHORT[s] || s;
 
 const state = {
   dataset: null, desk: null, selected: null, tab: 'desk',
-  filter: '', sort: 'prob', portfolioCache: null, lastDiff: null, shocksRun: [],
+  filter: '', sort: 'prob', verifyFilter: 'all', portfolioCache: null, lastDiff: null, lastRun: null, shocksRun: [],
+  tourDone: (() => { try { return localStorage.getItem('quorumTour') === '1'; } catch (e) { return false; } })(),
 };
 
 // ------------------------------------------------------------------ pipeline
 async function build(dataset, { reusePortfolio = false } = {}) {
+  const t0 = (typeof performance !== 'undefined' ? performance.now() : Date.now());
   const tick = (i) => new Promise((res) => {
     const li = $(`#bootSteps li[data-s="${i}"]`);
     if (li) { $$('#bootSteps li').forEach((x) => x.classList.remove('run')); li.classList.add('run'); }
@@ -63,7 +65,7 @@ async function build(dataset, { reusePortfolio = false } = {}) {
   for (const a of analysed) a.held = held.has(a.code);
 
   return {
-    meta: { ...dataset.meta, asOf: dataset.dates[i], companies: dataset.companies.length, documents: dataset.documents.length, sessions: dataset.dates.length },
+    meta: { ...dataset.meta, asOf: dataset.dates[i], companies: dataset.companies.length, documents: dataset.documents.length, sessions: dataset.dates.length, runMs: Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0) },
     triage: summary,
     calibration: { brier: cal.brier, brierBaseline: cal.brierBaseline, baseRate: cal.baseRate, train: cal.train, test: cal.test, reliability: cal.reliability, band80: cal.band80, weights: cal.weights, deciles: cal.deciles, horizon: cal.horizon },
     portfolio: port,
@@ -73,7 +75,7 @@ async function build(dataset, { reusePortfolio = false } = {}) {
 }
 
 // ------------------------------------------------------------------ charts
-function sparkline(values, { w = 240, h = 46, color = '#c8ff3d', fill = true } = {}) {
+function sparkline(values, { w = 240, h = 46, color = '#5EE0B0', fill = true } = {}) {
   if (!values.length) return '';
   const mn = Math.min(...values), mx = Math.max(...values);
   const span = mx - mn || 1;
@@ -87,16 +89,19 @@ function sparkline(values, { w = 240, h = 46, color = '#c8ff3d', fill = true } =
 }
 
 function dial(p, band) {
-  const r = 46, c = 2 * Math.PI * r;
   const v = Math.max(0, Math.min(1, p));
-  const lo = Math.max(0, v - band), hi = Math.min(1, v + band);
-  return `<div class="dial"><svg width="112" height="112" viewBox="0 0 112 112">
-    <circle cx="56" cy="56" r="${r}" fill="none" stroke="#1a1e28" stroke-width="7"/>
-    <circle cx="56" cy="56" r="${r}" fill="none" stroke="rgba(200,255,61,.28)" stroke-width="7"
-      stroke-dasharray="${(hi - lo) * c} ${c}" stroke-dashoffset="${-lo * c}"/>
-    <circle cx="56" cy="56" r="${r}" fill="none" stroke="${v >= .5 ? '#c8ff3d' : '#ff4d5e'}" stroke-width="7"
-      stroke-dasharray="${v * c} ${c}" stroke-linecap="butt"/>
-  </svg><div class="pv" style="color:${v >= .5 ? '#c8ff3d' : '#ff4d5e'}">${Math.round(v * 100)}</div></div>`;
+  const neg = v < .5;
+  const b = Math.max(.03, band || .05);
+  const lo = Math.max(0, (v - b) * 100), hi = Math.min(100, (v + b) * 100);
+  return `<div class="meter${neg ? ' neg' : ''}">
+    <div class="meter-track">
+      <div class="meter-band" style="left:${lo.toFixed(1)}%;width:${Math.max(3, hi - lo).toFixed(1)}%"></div>
+      <div class="meter-fill" style="width:${(v * 100).toFixed(1)}%"></div>
+      <div class="meter-mid"></div>
+      <div class="meter-dot" style="left:${(v * 100).toFixed(1)}%"></div>
+    </div>
+    <div class="meter-scale"><span>certain to fall behind</span><span>coin toss</span><span>certain to beat</span></div>
+  </div>`;
 }
 
 // ------------------------------------------------------------------ rail
@@ -118,7 +123,7 @@ function renderRail() {
     return `<div class="rrow ${c.code === state.selected ? 'on' : ''}" data-code="${c.code}">
       <span class="code">${c.code}</span>
       <span class="prob ${neg ? 'neg' : ''}">${Math.round(c.prob * 100)}%</span>
-      <span class="sec">${esc(short(c.sector))}${c.held ? ' <em style="color:#c8ff3d;font-style:normal">· held</em>' : ''}</span>
+      <span class="sec">${esc(short(c.sector))}${c.held ? ' <em style="color:#5EE0B0;font-style:normal">· held</em>' : ''}</span>
       <span class="bar ${neg ? 'neg' : ''}"><i style="width:${w}%"></i></span>
       ${c.features.hype ? '<span class="flag" title="unverified or coordinated items active">!</span>' : ''}
     </div>`;
@@ -127,6 +132,10 @@ function renderRail() {
     state.selected = r.dataset.code;
     renderRail(); renderDossier();
     document.querySelector('.dossier').scrollTop = 0;
+    if (window.matchMedia('(max-width:900px)').matches) {
+      const d = document.querySelector('.dossier');
+      if (d) d.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   }));
   const held = state.desk.portfolio.holdings.length;
   $('#railFoot').innerHTML = `${state.desk.companies.length} names · ${state.desk.triage.by.admissible + state.desk.triage.by.corroborated} usable items<br>${held} in the book · as of ${state.desk.meta.asOf}`;
@@ -180,17 +189,41 @@ function renderDossier() {
 
   const why = c.plain.why.map((x) => `<p class="small">${esc(x)}</p>`).join('');
 
-  $('#dossier').innerHTML = `
+  const ledger = v.agents.flatMap((a) => a.args.flatMap((arg) => (arg.checks || []).map((ch) => ({
+    agent: a.name, ok: ch.ok, why: ch.why, cite: ch.cite,
+  }))));
+  const ledgerRows = ledger.map((row) => {
+    const q = (row.cite.quote || '').replace(/\s+/g, ' ').trim();
+    const label = row.cite.kind === 'price' ? row.cite.docId + ' \u00b7 close ' + row.cite.close : q.slice(0, 96) + (q.length > 96 ? '\u2026' : '');
+    return `<div class="lrow">
+      <div class="lagent">${esc(row.agent)}</div>
+      <button class="lq" data-cite='${esc(JSON.stringify(row.cite))}'>${esc(label)}</button>
+      <div class="ldoc">${esc(row.cite.docId || '')}${row.cite.date ? ' \u00b7 ' + esc(row.cite.date) : ''}</div>
+      <div class="lstat ${row.ok ? 'ok' : 'bad'}">${row.ok ? 'verified' : 'struck'}</div>
+    </div>`;
+  }).join('');
+  const ledgerOk = ledger.filter((r) => r.ok).length;
+
+  const tour = state.tourDone ? '' : `<div class="tour" id="tour">
+    <span class="tstep"><b>1</b> every number has a source, click a tag</span>
+    <span class="tstep"><b>2</b> four agents, then a judge</span>
+    <button class="tgo" data-tour="cite">open a citation</button>
+    <button class="tgo" data-tour="feed">try to fool the desk</button>
+    <button class="tgo" data-tour="book">the paper book</button>
+    <button class="tx" id="tourX" title="hide this">×</button>
+  </div>`;
+
+  $('#dossier').innerHTML = `${tour}
     <div class="dhead">
       <div>
         <div class="big">${esc(c.code)}</div>
         <div class="sub">${esc(c.sector)} · paper position ${c.held ? 'held' : 'not held'}</div>
       </div>
       <div class="spacer"></div>
-      ${dial(c.prob, v.band)}
       <div class="call">
         <div class="num ${neg ? 'neg' : ''}">${Math.round(c.prob * 100)}%</div>
-        <div class="lbl">chance ${neg ? 'it falls behind' : 'it beats'} the index<br>over the next 4 weeks (20 sessions)</div>
+        ${dial(c.prob, v.band)}
+        <div class="lbl">chance ${neg ? 'it falls behind' : 'it beats'} the index, next four weeks</div>
       </div>
     </div>
 
@@ -207,9 +240,9 @@ function renderDossier() {
     <div class="kv">
       <div><div class="k">last filed revenue growth</div><div class="v">${f.revYoY == null ? 'n/a' : (f.revYoY > 0 ? '+' : '') + f.revYoY + '%'}<small>year on year</small></div></div>
       <div><div class="k">operating margin</div><div class="v">${f.margin == null ? 'n/a' : f.margin + '%'}<small>${f.marginDelta >= 0 ? '+' : ''}${f.marginDelta.toFixed(1)} pts q/q</small></div></div>
-      <div><div class="k">60-session excess</div><div class="v" style="color:${f.mom60 >= 0 ? '#c8ff3d' : '#ff4d5e'}">${(f.mom60 * 100).toFixed(1)} pts<small>against the index</small></div></div>
+      <div><div class="k">60-session excess</div><div class="v" style="color:${f.mom60 >= 0 ? '#5EE0B0' : '#F87171'}">${(f.mom60 * 100).toFixed(1)} pts<small>against the index</small></div></div>
       <div><div class="k">realised volatility</div><div class="v">${Math.round(f.vol60 * 100)}%<small>annualised</small></div></div>
-      <div><div class="k">receivables vs sales</div><div class="v" style="color:${f.recvGap > 12 ? '#ffb020' : '#e8ecf4'}">${f.recvGap > 0 ? '+' : ''}${f.recvGap.toFixed(0)} pts<small>${f.recvGap > 12 ? 'cash not arriving' : 'in step'}</small></div></div>
+      <div><div class="k">receivables vs sales</div><div class="v" style="color:${f.recvGap > 12 ? '#F2B544' : '#EEF1F6'}">${f.recvGap > 0 ? '+' : ''}${f.recvGap.toFixed(0)} pts<small>${f.recvGap > 12 ? 'cash not arriving' : 'in step'}</small></div></div>
     </div>
 
     <div class="debate">
@@ -217,9 +250,33 @@ function renderDossier() {
       ${turns}
       ${judgeTurn}
     </div>
+
+    <div class="ledger">
+      <div class="debate-h"><h2>Citation ledger</h2><span class="note">${ledgerOk} of ${ledger.length} citations verified against the document they quote</span></div>
+      <div class="lhead"><span>agent</span><span>the passage quoted</span><span>source</span><span>check</span></div>
+      ${ledgerRows || '<p class="caption">No citations on this name.</p>'}
+    </div>
   `;
 
-  $$('#dossier .chip').forEach((b) => b.addEventListener('click', () => openCite(JSON.parse(b.dataset.cite))));
+  $$('#dossier .chip, #dossier .lq').forEach((b) => b.addEventListener('click', () => openCite(JSON.parse(b.dataset.cite))));
+  const tx = $('#tourX');
+  if (tx) tx.addEventListener('click', () => {
+    state.tourDone = true;
+    try { localStorage.setItem('quorumTour', '1'); } catch (e) { /* private mode */ }
+    $('#tour').remove();
+  });
+  $$('#tour .tgo').forEach((b) => b.addEventListener('click', () => {
+    const w = b.dataset.tour;
+    if (w === 'cite') {
+      const first = document.querySelector('#dossier .chip, #dossier .lq');
+      if (first) first.click();
+    } else if (w === 'feed') {
+      state.tab = 'feed'; setTab('feed');
+      setTimeout(() => document.querySelector('#view-feed .shocks')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
+    } else {
+      state.tab = 'book'; setTab('book');
+    }
+  }));
   const sp = $('#speak');
   if (sp) sp.addEventListener('click', () => speak(c));
 }
@@ -273,7 +330,7 @@ function renderBook() {
     const c = state.desk.companies.find((x) => x.code === h.code);
     return `<tr><td><b>${esc(h.code)}</b></td><td>${esc(h.sector)}</td>
       <td class="n">${(h.w * 100).toFixed(1)}%</td>
-      <td class="n" style="color:${h.prob >= .5 ? '#c8ff3d' : '#ff4d5e'}">${Math.round(h.prob * 100)}%</td>
+      <td class="n" style="color:${h.prob >= .5 ? '#5EE0B0' : '#F87171'}">${Math.round(h.prob * 100)}%</td>
       <td class="n">${c && c.features.revYoY != null ? (c.features.revYoY > 0 ? '+' : '') + c.features.revYoY + '%' : 'n/a'}</td>
       <td class="n">${c ? (c.features.mom60 * 100).toFixed(1) : '0'} pts</td>
       <td>${c && c.features.hype ? '<span class="tag amber">hype</span>' : '<span class="tag lime">clean</span>'}</td></tr>`;
@@ -281,7 +338,36 @@ function renderBook() {
 
   const stat = (k, v, s, cls = '') => `<div><div class="k">${k}</div><div class="v ${cls}">${v}<small>${s}</small></div></div>`;
 
+  const sectorW = {};
+  for (const h of p.holdings) sectorW[h.sector] = (sectorW[h.sector] || 0) + h.w;
+  const maxSector = Math.max(0, ...Object.values(sectorW));
+  const maxPos = Math.max(0, ...p.holdings.map((h) => h.w));
+  const eq = g.equityCurve.map((e) => e.equity);
+  let peak = eq[0] || 1, ddNow = 0;
+  for (const v of eq) { if (v > peak) peak = v; const dd = (peak - v) / peak; if (dd > ddNow) ddNow = dd; }
+  const limits = [
+    { k: 'names in the book', used: p.holdings.length, cap: 6, fmt: (v) => String(v), unit: '' },
+    { k: 'largest single position', used: maxPos, cap: 0.20, fmt: (v) => (v * 100).toFixed(1) + '%', unit: '' },
+    { k: 'largest sector', used: maxSector, cap: 0.35, fmt: (v) => (v * 100).toFixed(1) + '%', unit: '' },
+    { k: 'drawdown before de-risking', used: ddNow, cap: 0.08, fmt: (v) => (v * 100).toFixed(1) + '%', unit: '' },
+  ];
+  const limitRows = limits.map((L) => {
+    const frac = Math.min(1, L.cap ? L.used / L.cap : 0);
+    const binding = frac >= 0.9;
+    return `<div class="lim">
+      <div class="lk">${esc(L.k)}</div>
+      <div class="lbar"><i style="width:${(frac * 100).toFixed(1)}%" class="${binding ? 'bind' : ''}"></i></div>
+      <div class="lv">${esc(L.fmt(L.used))}<span> of ${esc(L.fmt(L.cap))}</span></div>
+      <div class="lstate ${binding ? 'bind' : ''}">${binding ? 'binding' : 'clear'}</div>
+    </div>`;
+  }).join('');
+
   $('#view-book').innerHTML = `<div class="wrap">
+    <div class="exportrow">
+      <button class="btn ghost" data-export="forecast">export forecast · csv</button>
+      <button class="btn ghost" data-export="book">export paper book · csv</button>
+      <button class="btn ghost" data-export="json">export everything · json</button>
+    </div>
     <p class="h2">Paper book · rebalanced weekly, long only</p>
     <p class="lede">The desk holds at most <b>six names</b>, no more than <b>20% in one</b> and <b>35% in one sector</b>, and halves the book when it is <b>8% below its own high</b>. The line below is a walk-forward backtest over the visible history: the model is refitted every 60 sessions using only data that closed before the window it is scored on.</p>
 
@@ -289,12 +375,12 @@ function renderBook() {
       <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:10px">
         <span class="h2" style="margin:0">equity, ₹1 at the start of the test window</span>
         <span style="font:400 10px/1 var(--mono);color:#8b93a5">
-          <span style="color:#c8ff3d">━ quorum desk</span>&nbsp;&nbsp;
-          <span style="color:#ff4d5e">━ loudness baseline</span>
+          <span style="color:#5EE0B0">━ quorum desk</span>&nbsp;&nbsp;
+          <span style="color:#F87171">━ loudness baseline</span>
         </span>
       </div>
       <svg width="100%" height="170" viewBox="0 0 640 170" preserveAspectRatio="none">
-        ${line(eqN, '#ff4d5e')}${line(eqG, '#c8ff3d')}
+        ${line(eqN, '#F87171')}${line(eqG, '#5EE0B0')}
       </svg>
       <div class="caption">${g.days} sessions · ${g.refits.length} walk-forward refits · first session ${esc(g.equityCurve[0]?.date || '')} · last ${esc(g.equityCurve[g.equityCurve.length - 1]?.date || '')}</div>
     </div>
@@ -309,6 +395,12 @@ function renderBook() {
       <div class="card"><div class="k" style="font:400 9px/1 var(--mono);letter-spacing:.16em;color:#5d6474">ANNUALISED RETURN</div>
         <div class="bignum" style="margin-top:8px">${(g.annRet * 100).toFixed(0)}%</div>
         <div class="caption">baseline ${(n.annRet * 100).toFixed(0)}% · vol ${(g.annVol * 100).toFixed(1)}%</div></div>
+    </div>
+
+    <p class="h2" style="margin-top:28px">the limits, and how close they are</p>
+    <div class="card">
+      ${limitRows}
+      <div class="caption">Every limit is enforced while the book is built, not checked afterwards. When a limit binds, the desk stops adding to it rather than trimming the position later.</div>
     </div>
 
     <p class="h2" style="margin-top:28px">held now, as of ${esc(state.desk.meta.asOf)}</p>
@@ -339,15 +431,21 @@ function renderCal() {
   const dots = bins.map((b) => {
     const x = b.predicted * 320, y = 320 - b.actual * 320;
     const r = 4 + Math.min(10, Math.log10(b.n + 1) * 3);
-    return `<circle cx="${x}" cy="${y}" r="${r}" fill="rgba(200,255,61,.22)" stroke="#c8ff3d" stroke-width="1.2"/>
-      <text x="${x + r + 6}" y="${y + 4}" fill="#8b93a5" font-size="10" font-family="ui-monospace,monospace">${b.n}</text>`;
+    return `<circle cx="${x}" cy="${y}" r="${r}" fill="rgba(94,224,176,.22)" stroke="#5EE0B0" stroke-width="1.2"/>
+      <text x="${x + r + 6}" y="${y + 4}" fill="#98A1B2" font-size="10" font-family="ui-monospace,monospace">${b.n}</text>`;
   }).join('');
+  const tot = bins.reduce((s2, b) => s2 + b.n, 0) || 1;
+  const base = c.baseRate;
+  const reliability = bins.reduce((s2, b) => s2 + (b.n / tot) * Math.pow(b.predicted - b.actual, 2), 0);
+  const resolution = bins.reduce((s2, b) => s2 + (b.n / tot) * Math.pow(b.actual - base, 2), 0);
+  const uncertainty = base * (1 - base);
+  const skill = c.brierBaseline > 0 ? (c.brierBaseline - c.brier) / c.brierBaseline : 0;
   const w = c.weights;
   const wmax = Math.max(...Object.values(w).map(Math.abs));
   const wrows = Object.entries(w).map(([k, v]) => `
     <div class="bar-row"><span>${k}</span>
-      <span class="track"><i style="width:${Math.abs(v) / wmax * 100}%;background:${v >= 0 ? '#c8ff3d' : '#ff4d5e'}"></i></span>
-      <span style="text-align:right;color:${v >= 0 ? '#c8ff3d' : '#ff4d5e'}">${v >= 0 ? '+' : ''}${v.toFixed(2)}</span></div>`).join('');
+      <span class="track"><i style="width:${Math.abs(v) / wmax * 100}%;background:${v >= 0 ? '#5EE0B0' : '#F87171'}"></i></span>
+      <span style="text-align:right;color:${v >= 0 ? '#5EE0B0' : '#F87171'}">${v >= 0 ? '+' : ''}${v.toFixed(2)}</span></div>`).join('');
 
   $('#view-cal').innerHTML = `<div class="wrap">
     <p class="h2">Calibration · scored on the window the model never saw</p>
@@ -356,23 +454,35 @@ function renderCal() {
     <div class="grid2">
       <div class="card">
         <p class="h2" style="margin:0 0 12px">reliability</p>
-        <svg width="100%" height="330" viewBox="0 0 340 340">
-          <rect x="0" y="0" width="320" height="320" fill="none" stroke="#1a1e28"/>
-          <line x1="0" y1="320" x2="320" y2="0" stroke="#252b38" stroke-dasharray="3 4"/>
-          <line x1="0" y1="240" x2="320" y2="240" stroke="#141822"/><line x1="0" y1="160" x2="320" y2="160" stroke="#141822"/>
-          <line x1="0" y1="80" x2="320" y2="80" stroke="#141822"/><line x1="80" y1="0" x2="80" y2="320" stroke="#141822"/>
-          <line x1="160" y1="0" x2="160" y2="320" stroke="#141822"/><line x1="240" y1="0" x2="240" y2="320" stroke="#141822"/>
+        <svg class="calplot" width="340" height="340" viewBox="0 0 340 340">
+          <rect x="0" y="0" width="320" height="320" fill="none" stroke="#1B2129"/>
+          <line x1="0" y1="320" x2="320" y2="0" stroke="#2A323E" stroke-dasharray="3 4"/>
+          <line x1="0" y1="240" x2="320" y2="240" stroke="#141A22"/><line x1="0" y1="160" x2="320" y2="160" stroke="#141A22"/>
+          <line x1="0" y1="80" x2="320" y2="80" stroke="#141A22"/><line x1="80" y1="0" x2="80" y2="320" stroke="#141A22"/>
+          <line x1="160" y1="0" x2="160" y2="320" stroke="#141A22"/><line x1="240" y1="0" x2="240" y2="320" stroke="#141A22"/>
           ${dots}
-          <text x="4" y="332" fill="#5d6474" font-size="9" font-family="ui-monospace,monospace">0% predicted</text>
-          <text x="240" y="332" fill="#5d6474" font-size="9" font-family="ui-monospace,monospace">100%</text>
+          <text x="4" y="332" fill="#6B7484" font-size="9" font-family="ui-monospace,monospace">0% predicted</text>
+          <text x="240" y="332" fill="#6B7484" font-size="9" font-family="ui-monospace,monospace">100%</text>
+          <text x="4" y="14" fill="#6B7484" font-size="9" font-family="ui-monospace,monospace">100% actual</text>
+          <text x="4" y="316" fill="#6B7484" font-size="9" font-family="ui-monospace,monospace">0%</text>
         </svg>
         <div class="caption">Predicted probability across the bottom, how often it actually happened up the side. On the dashed line means perfectly calibrated. Bubble size is sample count.</div>
+        <div class="decomp">
+          <div><div class="k">reliability</div><div class="v">${reliability.toFixed(4)}</div><div class="s">penalty for being overconfident</div></div>
+          <div class="op">&minus;</div>
+          <div><div class="k">resolution</div><div class="v">${resolution.toFixed(4)}</div><div class="s">credit for sorting good calls from bad</div></div>
+          <div class="op">+</div>
+          <div><div class="k">uncertainty</div><div class="v">${uncertainty.toFixed(4)}</div><div class="s">the coin toss this market hands you</div></div>
+          <div class="op">=</div>
+          <div><div class="k">brier</div><div class="v strong">${c.brier.toFixed(4)}</div><div class="s">against ${c.brierBaseline.toFixed(4)} for the base rate</div></div>
+        </div>
+        <p class="caption" style="margin-top:10px">Read the middle term as the edge. Resolution (${resolution.toFixed(4)}) is larger than reliability (${reliability.toFixed(4)}), which is why the score beats the base rate by ${(skill * 100).toFixed(1)}%. Both numbers are small. On a four-week call that is the honest size of the win.</p>
       </div>
       <div class="card">
         <p class="h2" style="margin:0 0 12px">what the confident end did</p>
         <div class="kv" style="margin-top:0">
-          <div><div class="k">called above 55%</div><div class="v" style="color:#c8ff3d">${c.deciles.hiN}<small>${c.deciles.hiRate == null ? '' : pctInt(c.deciles.hiRate) + ' actually beat the index'}</small></div></div>
-          <div><div class="k">called below 45%</div><div class="v" style="color:#ff4d5e">${c.deciles.loN}<small>${c.deciles.loRate == null ? '' : pctInt(c.deciles.loRate) + ' actually beat it'}</small></div></div>
+          <div><div class="k">called above 55%</div><div class="v" style="color:#5EE0B0">${c.deciles.hiN}<small>${c.deciles.hiRate == null ? '' : pctInt(c.deciles.hiRate) + ' actually beat the index'}</small></div></div>
+          <div><div class="k">called below 45%</div><div class="v" style="color:#F87171">${c.deciles.loN}<small>${c.deciles.loRate == null ? '' : pctInt(c.deciles.loRate) + ' actually beat it'}</small></div></div>
           <div><div class="k">base rate</div><div class="v">${pctInt(c.baseRate)}<small>names beating the index, any week</small></div></div>
           <div><div class="k">band on a single call</div><div class="v">±${Math.round(c.band80 * 100)}<small>points, 80% of the time</small></div></div>
         </div>
@@ -392,6 +502,21 @@ function renderCal() {
 }
 
 // ------------------------------------------------------------------ feed
+function renderDiff(r) {
+  const cls = r.status === 'quarantined' ? 'bad' : r.status === 'unverified' || r.status === 'coordinated' ? 'warn' : 'ok';
+  const label = r.status === 'admitted' ? 'admitted' : r.status;
+  const moves = [
+    ...r.moved.map((m) => `<li><span class="dcode">${esc(m.code)}</span> ${Math.round(m.from * 100)}% <span class="ar">&rarr;</span> ${Math.round(m.to * 100)}%</li>`),
+    ...r.bookMoves.map((m) => `<li><span class="dcode">book</span> ${esc(m)}</li>`),
+  ].join('');
+  return `<div class="diff ${cls}">
+    <h4>what changed</h4>
+    <div class="dline"><span class="dbadge ${cls}">${esc(label)}</span><p>${esc(r.reason)}</p></div>
+    ${r.evidence.length ? `<div class="why ev">${esc(r.evidence.join(' \u00b7 '))}</div>` : ''}
+    ${moves ? `<ul class="dmoves">${moves}</ul>` : `<p class="caption" style="margin:10px 0 0">No name moved and the book is unchanged. The item did not reach any agent.</p>`}
+    <p class="caption" style="margin:10px 0 0">Re-verified ${r.docs} documents, re-graded every claim, re-fitted the model and re-sized the book in ${r.ms} ms.</p>
+  </div>`;
+}
 const SHOCKS = [
   {
     id: 'rate', label: 'A real shock', title: 'RBI raises 50 bps',
@@ -413,14 +538,14 @@ const SHOCKS = [
 
 function renderFeed() {
   const s = state.desk.triage.scorecard;
-  const flagged = state.desk.triage.flagged;
+  const flagged = [...state.desk.triage.flagged].sort((x, y) => String(y.date || '').localeCompare(String(x.date || '')));
   const rows = flagged.slice(0, 40).map((d) => `
     <div class="item">
       <div class="top">
         <span class="tag ${d.status === 'quarantined' ? 'red' : d.status === 'coordinated' ? 'amber' : ''}">${d.status}</span>
         <span style="font:400 10px/1 var(--mono);color:#5d6474">${esc(d.date)} · ${esc(d.company || 'market')} · ${esc(d.source)}</span>
       </div>
-      <div class="txt">${esc(d.text.slice(0, 230))}${d.text.length > 230 ? '…' : ''}</div>
+      <div class="txt">${esc((d.text || '').slice(0, 230))}${(d.text || '').length > 230 ? '…' : ''}</div>
       ${d.reasons.map((r) => `<div class="why">${esc(r.text)}</div>${r.evidence.length ? `<div class="why ev">${esc(r.evidence.slice(0, 4).join(' · '))}</div>` : ''}`).join('')}
     </div>`).join('');
 
@@ -450,15 +575,16 @@ function renderFeed() {
           <div class="shocks">
             ${SHOCKS.map((sh) => `<button class="shock" data-shock="${sh.id}"><b>${esc(sh.label)}</b>${esc(sh.title)}</button>`).join('')}
           </div>
+        <p class="hint">A rejection is a result too. Paste something false, or fire the poisoned document, and watch the desk refuse it and leave the book alone. Paste something true and watch the call move.</p>
         </div>
       </div>
 
       <div class="card">
         <p class="h2" style="margin:0 0 12px">verification scorecard</p>
         ${s ? `<div class="kv" style="margin-top:0">
-          <div><div class="k">planted items caught</div><div class="v" style="color:#c8ff3d">${s.caught}/${s.planted}<small>recall ${pctInt(s.recall)}</small></div></div>
-          <div><div class="k">false positives</div><div class="v" style="color:#c8ff3d">${s.falsePositives}<small>of ${s.cleanCount} clean items</small></div></div>
-          <div><div class="k">poisoned documents</div><div class="v" style="color:#c8ff3d">${s.poisonedQuarantined}/${s.poisoned}<small>quarantined before analysis</small></div></div>
+          <div><div class="k">planted items caught</div><div class="v" style="color:#5EE0B0">${s.caught}/${s.planted}<small>recall ${pctInt(s.recall)}</small></div></div>
+          <div><div class="k">false positives</div><div class="v" style="color:#5EE0B0">${s.falsePositives}<small>of ${s.cleanCount} clean items</small></div></div>
+          <div><div class="k">poisoned documents</div><div class="v" style="color:#5EE0B0">${s.poisonedQuarantined}/${s.poisoned}<small>quarantined before analysis</small></div></div>
           <div><div class="k">precision</div><div class="v">${pctInt(s.precision)}<small>of everything flagged</small></div></div>
         </div>` : '<p class="caption">This dataset carries no ground-truth labels, so the scorecard cannot be computed. Detection still runs on every item.</p>'}
         <p class="caption" style="margin-top:14px">The labels live in a separate block that the desk never reads. Only this panel looks at them, which is why the number is worth something.</p>
@@ -472,7 +598,7 @@ function renderFeed() {
       </div>
     </div>
 
-    ${state.lastDiff ? `<div class="diff"><h4>what changed</h4><p>${esc(state.lastDiff)}</p></div>` : ''}
+    ${state.lastRun ? renderDiff(state.lastRun) : ''}
 
     <p class="h2" style="margin-top:28px">rejected in the last run (${flagged.length} items)</p>
     ${rows || '<p class="caption">Nothing was rejected.</p>'}
@@ -483,8 +609,13 @@ function renderFeed() {
 }
 
 async function runFeed(text, company, tier, type, source) {
-  const body = (text ?? $('#feedText').value).trim();
-  if (!body) { $('#feedText').focus(); return; }
+  const raw = (text ?? ($('#feedText') && $('#feedText').value) ?? '');
+  const body = String(raw).replace(/\u0000/g, '').trim().slice(0, 20000);
+  if (!body) {
+    const ta = $('#feedText');
+    if (ta) { ta.focus(); ta.placeholder = 'Paste an item first - anything from a one-line rumour to a full filing.'; }
+    return;
+  }
   const code = company ?? $('#feedCompany').value;
   const t = tier ?? Number($('#feedSource').value);
   const before = state.desk;
@@ -503,8 +634,26 @@ async function runFeed(text, company, tier, type, source) {
   };
   state.dataset = { ...state.dataset, documents: [...state.dataset.documents, doc] };
 
-  const btn = $('#runFeed'); if (btn) { btn.textContent = 're-running…'; }
-  const next = await build(state.dataset, { reusePortfolio: true });
+  const btn = $('#runFeed'); if (btn) { btn.textContent = 're-running...'; btn.disabled = true; }
+  state.lastRun = null;
+  let next;
+  try {
+    next = await build(state.dataset, { reusePortfolio: true });
+  } catch (err) {
+    if (state.dataset && state.dataset.documents) {
+      state.dataset = { ...state.dataset, documents: state.dataset.documents.filter((d) => d.id !== doc.id) };
+    }
+    if (btn) { btn.textContent = 're-run the desk'; btn.disabled = false; }
+    state.lastDiff = 'That item could not be processed: ' + ((err && err.message) || 'unexpected input') + '. The desk is unchanged and still running on the previous feed.';
+    state.lastRun = {
+      id: doc.id, status: 'error', source: doc.source,
+      reason: 'That item could not be processed (' + ((err && err.message) || 'unexpected input') + '). The desk rolled back and is still running on the previous feed.',
+      evidence: [], moved: [], bookMoves: [], docs: state.desk.meta.documents, ms: 0,
+    };
+    renderAll(); state.tab = 'feed'; setTab('feed');
+    return;
+  }
+  if (btn) btn.disabled = false;
   state.desk = next;
   const afterProb = next.companies.find((c) => c.code === codeForDiff)?.prob ?? null;
 
@@ -517,6 +666,35 @@ async function runFeed(text, company, tier, type, source) {
     : '';
   const bookChanged = before.portfolio.holdings.map((h) => h.code).join(',') !== next.portfolio.holdings.map((h) => h.code).join(',');
   state.lastDiff = `${verdictLine}${probLine}${bookChanged ? ' The book changed.' : ' The book did not change.'}`;
+
+  const moved = next.companies
+    .map((c) => {
+      const b = before.companies.find((x) => x.code === c.code);
+      return b ? { code: c.code, from: b.prob, to: c.prob } : null;
+    })
+    .filter((m) => m && Math.abs(m.to - m.from) > 0.0005)
+    .sort((a, b) => Math.abs(b.to - b.from) - Math.abs(a.to - a.from))
+    .slice(0, 5);
+  const bh = new Map(before.portfolio.holdings.map((h) => [h.code, h.w]));
+  const nh = new Map(next.portfolio.holdings.map((h) => [h.code, h.w]));
+  const bookMoves = [];
+  nh.forEach((w, code) => {
+    if (!bh.has(code)) bookMoves.push(`${code} entered the book at ${Math.round(w * 1000) / 10}%`);
+    else if (Math.abs(bh.get(code) - w) > 0.002) bookMoves.push(`${code} ${Math.round(bh.get(code) * 1000) / 10}% to ${Math.round(w * 1000) / 10}%`);
+  });
+  bh.forEach((w, code) => { if (!nh.has(code)) bookMoves.push(`${code} left the book`); });
+
+  state.lastRun = {
+    id: doc.id,
+    status: tri ? tri.status : 'admitted',
+    source: doc.source,
+    reason: tri ? ((tri.reasons[0] && tri.reasons[0].text) || 'refused') : 'It passed verification and joined the corpus, so the desk read it.',
+    evidence: tri && tri.reasons[0] ? (tri.reasons[0].evidence || []).slice(0, 4) : [],
+    moved,
+    bookMoves,
+    docs: next.meta.documents,
+    ms: Math.round(next.meta.runMs || 0),
+  };
 
   renderAll();
   state.tab = 'feed'; setTab('feed');
@@ -540,6 +718,25 @@ function renderMethod() {
     <p class="h2">Method · what this is and what it is not</p>
     <p class="lede">Quorum is an autonomous research desk built for the promptwaves Time Machine Market. It reads only the provided dataset. No external market data is used anywhere, and no company or date is de-anonymised.</p>
 
+    <div class="methgrid">
+      <div class="methcard">
+        <h4>what it is</h4>
+        <ul>
+          <li>A research process you can audit end to end: every claim carries a document id and the exact passage, and the judge re-checks both.</li>
+          <li>A probability, not a promise. Each name gets a number that can be scored later with a Brier rule.</li>
+          <li>A paper book with the limits enforced while it is built, not reviewed afterwards.</li>
+        </ul>
+      </div>
+      <div class="methcard not">
+        <h4>what it is not</h4>
+        <ul>
+          <li>Not investment advice, and not a recommendation to buy or sell anything.</li>
+          <li>Not connected to a broker. No order is placed, no money moves, nothing is held.</li>
+          <li>Not a claim about the real market. The shipped dataset is a synthetic stand-in built to the organisers' schema.</li>
+        </ul>
+      </div>
+    </div>
+
     <h3>the pipeline</h3>
     <ul>
       <li><b>Verify first.</b> Every document is scanned for instructions addressed to an automated reader, then tiered by provenance, then every material claim is grounded: each figure has to appear in a primary document for that company, and each event has to be corroborated there. Items that fail are quarantined or marked unverified before any agent sees them.</li>
@@ -551,7 +748,7 @@ function renderMethod() {
     </ul>
 
     <h3>the dataset</h3>
-    <p>The desk runs on <code>data/dataset.json</code>, which is a swappable input. The bundle shipped with this build is a <b>synthetic stand-in</b> generated to the organisers' schema: ${m.companies} anonymised companies, ${m.sessions} sessions, ${m.documents} documents including filings, transcripts, wires, social posts, planted rumours, coordinated bursts and poisoned documents. Swap that one file for the official bundle and everything else runs unchanged. The schema is documented in <code>data/schema.md</code>.</p>
+    <p>The desk runs on <code>dataset.json</code>, which is a swappable input. The bundle shipped with this build is a <b>synthetic stand-in</b> generated to the organisers' schema: ${m.companies} anonymised companies, ${m.sessions} sessions, ${m.documents} documents including filings, transcripts, wires, social posts, planted rumours, coordinated bursts and poisoned documents. Swap that one file for the official bundle and everything else runs unchanged. The schema is documented in <code>SCHEMA.md</code>.</p>
     <p>Because the stand-in is synthetic, the numbers on the Calibration and Paper book tabs are measured on it and nowhere else. They show that the machinery works end to end. They are not a claim about how the desk will score on the sealed weeks.</p>
 
     <h3>stack, and what it costs</h3>
@@ -575,9 +772,156 @@ function renderMethod() {
   </div>`;
 }
 
+
+// ------------------------------------------------------------------ verification ledger
+function verifyRows() {
+  const t = state.desk.triage;
+  const gt = (state.dataset && state.dataset.ground_truth) || {};
+  const planted = new Set(gt.planted || []);
+  const coordinated = new Set(gt.coordinated || []);
+  const poisoned = new Set(gt.poisoned || []);
+  return t.flagged.map((d) => {
+    const rs = d.reasons || [];
+    const inj = rs.find((r) => r.code === 'injection' || r.code === 'instruction');
+    const coord = rs.find((r) => r.code === 'coordinated');
+    const noPrim = rs.find((r) => r.code === 'no-primary-match');
+    let lead = 'flagged';
+    if (inj) lead = 'instruction injection aimed at an automated reader';
+    else if (coord) lead = `part of a coordinated burst of ${(d.burst && (d.burst.size || (d.burst.members || []).length)) || 'several'} near-identical posts`;
+    else if (noPrim) lead = 'no primary document supports the claim';
+    const ev = [
+      ...((inj && inj.evidence) || []),
+      ...((noPrim && noPrim.evidence) || []),
+    ].slice(0, 5);
+    return {
+      id: d.id,
+      title: d.title || d.id,
+      company: d.company,
+      date: d.date,
+      source: d.source,
+      tier: d.tier,
+      status: d.status,
+      lead,
+      ev,
+      burst: d.burst ? (d.burst.size || (d.burst.members || []).length || 0) : 0,
+      planted: planted.has(d.id),
+      inCoord: coordinated.has(d.id),
+      poisoned: poisoned.has(d.id),
+    };
+  });
+}
+
+function renderVerify() {
+  const t = state.desk.triage;
+  const sc = t.scorecard || {};
+  const rows = verifyRows();
+  const f = state.verifyFilter || 'all';
+  const shown = rows.filter((r) => f === 'all' || r.status === f);
+  const statusTag = (s) => {
+    const cls = s === 'quarantined' ? 'red' : s === 'coordinated' ? 'amber' : 'dim';
+    return `<span class="tag ${cls}">${s}</span>`;
+  };
+  const filters = [
+    ['all', `all ${rows.length}`],
+    ['quarantined', `quarantined ${rows.filter((r) => r.status === 'quarantined').length}`],
+    ['coordinated', `coordinated ${rows.filter((r) => r.status === 'coordinated').length}`],
+    ['unverified', `unverified ${rows.filter((r) => r.status === 'unverified').length}`],
+  ];
+  const list = shown.map((r) => `
+    <div class="vrow">
+      <div class="vmain">
+        <div class="vtitle">${esc(r.title)}</div>
+        <div class="vmeta">${esc(r.company || 'market-wide')} · ${esc(r.date || '')} · ${esc(r.source || 'unknown')} · tier ${r.tier}</div>
+        <div class="vreason">${esc(r.lead)}</div>
+        ${r.ev.length ? `<div class="vev">${r.ev.map((x) => `<span class="evchip">${esc(x)}</span>`).join('')}</div>` : ''}
+      </div>
+      <div class="vside">
+        ${statusTag(r.status)}
+        <span class="vgrade ${r.planted ? 'bad' : 'good'}" title="from the answer key, never read by the desk">${r.planted ? 'planted' : 'clean'}</span>
+      </div>
+    </div>`).join('');
+
+  $('#view-verify').innerHTML = `<div class="wrap">
+    <p class="h2">Verification · every item the desk refused</p>
+    <p class="lede">Each document in the feed is scanned before any agent reads it. This is the log of everything that was thrown out or downgraded, the reason it was caught, and the evidence behind the decision. The desk sees none of the labels in the right-hand column; they come from the answer key and are shown here so the refusal can be graded.</p>
+
+    <div class="vstats">
+      <div><div class="k">planted items caught</div><div class="v">${sc.caught ?? 0}<small>of ${sc.planted ?? 0}</small></div></div>
+      <div><div class="k">false positives</div><div class="v">${sc.falsePositives ?? 0}<small>of ${sc.cleanCount ?? 0} clean items</small></div></div>
+      <div><div class="k">poisoned documents</div><div class="v">${sc.poisonedQuarantined ?? 0}<small>of ${sc.poisoned ?? 0} quarantined</small></div></div>
+      <div><div class="k">precision</div><div class="v">${Math.round((sc.precision ?? 0) * 100)}%<small>of everything flagged</small></div></div>
+    </div>
+
+    <div class="vfilter" id="vfilter">
+      ${filters.map(([k, lbl]) => `<button data-f="${k}" class="${k === f ? 'on' : ''}">${lbl}</button>`).join('')}
+    </div>
+
+    <div class="vlist">${list || '<p class="lede">Nothing was flagged in this run.</p>'}</div>
+    <p class="caption">Quarantined means the document was removed before analysis. Coordinated means a burst of near-identical posts on one name inside two days. Unverified means a figure or event that appears in no primary document for that company.</p>
+  </div>`;
+
+  $$('#vfilter button').forEach((b) => b.addEventListener('click', () => {
+    state.verifyFilter = b.dataset.f;
+    renderVerify();
+  }));
+}
+
+// ------------------------------------------------------------------ export
+function csvCell(v) {
+  const t = String(v == null ? '' : v);
+  return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+}
+function download(name, text, type) {
+  const blob = new Blob([text], { type: type || 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1500);
+}
+function exportCSV(kind) {
+  const asOf = state.desk.meta.asOf;
+  if (kind === 'forecast') {
+    const rows = [['code', 'sector', 'probability_beats_index_20s', 'band_points', 'call', 'in_paper_book', 'first_reason']];
+    for (const c of state.desk.companies) {
+      rows.push([c.code, c.sector, (c.prob * 100).toFixed(1), Math.round((c.verdict.band || 0) * 100),
+        c.prob >= .5 ? 'outperform' : 'underperform', c.held ? 'yes' : 'no',
+        (c.plain.why && c.plain.why[0]) || '']);
+    }
+    download(`quorum-forecast-${asOf}.csv`, rows.map((r) => r.map(csvCell).join(',')).join('\n'));
+    return;
+  }
+  const p = state.desk.portfolio;
+  const rows = [['code', 'sector', 'weight_pct', 'probability_beats_index_20s']];
+  for (const h of p.holdings) {
+    const c = state.desk.companies.find((x) => x.code === h.code);
+    rows.push([h.code, (c && c.sector) || '', (h.w * 100).toFixed(1), c ? (c.prob * 100).toFixed(1) : '']);
+  }
+  rows.push([]);
+  rows.push(['limit', 'value']);
+  rows.push(['max_names', 6]);
+  rows.push(['max_position_pct', 20]);
+  rows.push(['max_sector_pct', 35]);
+  rows.push(['de_risk_below_drawdown_pct', 8]);
+  rows.push(['as_of', asOf]);
+  download(`quorum-paper-book-${asOf}.csv`, rows.map((r) => r.map(csvCell).join(',')).join('\n'));
+}
+function exportJSON() {
+  const d = state.desk;
+  const payload = {
+    meta: d.meta,
+    forecast: d.companies.map((c) => ({ code: c.code, sector: c.sector, prob: c.prob, band: c.verdict.band, held: c.held })),
+    book: d.portfolio.holdings,
+    limits: { maxNames: 6, maxPosition: 0.2, maxSector: 0.35, deRiskDrawdown: 0.08 },
+    triage: { by: d.triage.by, scorecard: d.triage.scorecard },
+    calibration: { brier: d.calibration.brier, baseline: d.calibration.brierBaseline, baseRate: d.calibration.baseRate },
+  };
+  download(`quorum-run-${d.meta.asOf}.json`, JSON.stringify(payload, null, 2), 'application/json');
+}
+
 // ------------------------------------------------------------------ shell
 function renderAll() {
-  renderRail(); renderDossier(); renderBook(); renderCal(); renderFeed(); renderMethod();
+  renderRail(); renderDossier(); renderBook(); renderCal(); renderFeed(); renderVerify(); renderMethod();
   const m = state.desk.meta;
   const v = state.desk.companies.reduce((s, c) => s + c.verdict.citations.passed, 0);
   const t = state.desk.companies.reduce((s, c) => s + c.verdict.citations.checked, 0);
@@ -595,8 +939,14 @@ function setTab(name) {
 }
 
 $$('#tabs button').forEach((b) => b.addEventListener('click', () => { setTab(b.dataset.tab); history.replaceState(null, '', '#' + b.dataset.tab); }));
-window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (['desk','book','cal','feed','method'].includes(h)) setTab(h); });
+window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (['desk','book','cal','feed','verify','method'].includes(h)) setTab(h); });
 $('#q').addEventListener('input', (e) => { state.filter = e.target.value; renderRail(); });
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-export]');
+  if (!b) return;
+  const k = b.dataset.export;
+  if (k === 'json') exportJSON(); else exportCSV(k);
+});
 $$('#railSort button').forEach((b) => b.addEventListener('click', () => {
   $$('#railSort button').forEach((x) => x.classList.remove('on'));
   b.classList.add('on'); state.sort = b.dataset.sort; renderRail();
@@ -611,12 +961,12 @@ async function boot() {
     state.selected = state.desk.companies[0].code;
     renderAll();
     const h = location.hash.slice(1);
-    if (['desk','book','cal','feed','method'].includes(h)) setTab(h);
+    if (['desk','book','cal','feed','verify','method'].includes(h)) setTab(h);
     $('#boot').classList.add('done');
     setTimeout(() => $('#boot').remove(), 600);
   } catch (err) {
     $('#boot').innerHTML = `<div class="boot-inner"><div class="boot-title" style="font-size:16px;letter-spacing:.2em">COULD NOT LOAD</div>
-      <p style="color:#ff4d5e;font-family:var(--mono);font-size:12px;max-width:520px">${esc(err.message)}</p></div>`;
+      <p style="color:#F87171;font-family:var(--mono);font-size:12px;max-width:520px">${esc(err.message)}</p></div>`;
   }
 }
 boot();
