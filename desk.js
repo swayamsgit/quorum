@@ -1,0 +1,95 @@
+// Quorum — the desk. Runs the whole pipeline in one call: verify the feed, parse
+// the filings, fit the model walk-forward, hold the debate, size the paper book.
+import { triage } from './triage.js';
+import { prepare } from './features.js';
+import { calibrate, predictAll } from './model.js';
+import { runAgents } from './agents.js';
+import { judge } from './judge.js';
+import { backtest, buildPortfolio } from './portfolio.js';
+import { narrate } from './narrate.js';
+
+export function triageSummary(triaged, dataset) {
+  const by = { admissible: 0, corroborated: 0, unverified: 0, coordinated: 0, quarantined: 0 };
+  for (const d of triaged.docs) by[d.status] = (by[d.status] || 0) + 1;
+  const gt = dataset.ground_truth;
+  let scorecard = null;
+  if (gt && gt.planted && gt.planted.length) {
+    const planted = new Set(gt.planted);
+    const caught = [...planted].filter((id) => {
+      const d = triaged.byId.get(id);
+      return d && ['unverified', 'coordinated', 'quarantined'].includes(d.status);
+    });
+    const clean = dataset.documents.filter((d) => !planted.has(d.id));
+    const falsePositives = clean.filter((d) => {
+      const x = triaged.byId.get(d.id);
+      return x && ['unverified', 'coordinated', 'quarantined'].includes(x.status);
+    });
+    const poison = new Set(gt.poisoned || []);
+    scorecard = {
+      planted: planted.size,
+      caught: caught.length,
+      missed: [...planted].filter((id) => !caught.includes(id)),
+      falsePositives: falsePositives.length,
+      cleanCount: clean.length,
+      poisoned: poison.size,
+      poisonedQuarantined: [...poison].filter((id) => triaged.byId.get(id)?.status === 'quarantined').length,
+      precision: caught.length / Math.max(1, caught.length + falsePositives.length),
+      recall: caught.length / planted.size,
+    };
+  }
+  return { by, scorecard, flagged: triaged.flagged.slice(0, 60) };
+}
+
+export function runDesk(dataset, opts = {}) {
+  const t0 = Date.now();
+  const triaged = triage(dataset);
+  const ctx = prepare(dataset, triaged);
+  const cal = calibrate(ctx, { horizon: 20 });
+  const preds = predictAll(ctx, cal);
+  const i = ctx.N - 1;
+
+  const analysed = preds.map((p) => {
+    const ci = ctx.companies.findIndex((c) => c.code === p.code);
+    const debate = runAgents({ dataset, triaged, ctx, ci, i, pred: p });
+    const verdict = judge({ agents: debate.agents, pred: p, dataset, triaged, band80: cal.band80 });
+    return {
+      ...p,
+      name: p.code,
+      debate,
+      verdict,
+      plain: narrate({ pred: p, verdict, code: p.code, dates: dataset.dates, asOf: dataset.dates[i] }),
+    };
+  });
+
+  const cached = opts.portfolioCache;
+  let port = cached;
+  if (!port) {
+    const guardrailed = backtest(ctx, { mode: 'guardrailed' });
+    const naive = backtest(ctx, { mode: 'naive' });
+    port = buildPortfolio(ctx, { guardrailed, naive });
+  }
+
+  const summary = triageSummary(triaged, dataset);
+  const held = new Set(port.holdings.map((h) => h.code));
+  for (const a of analysed) a.held = held.has(a.code);
+
+  return {
+    meta: {
+      ...dataset.meta,
+      asOf: dataset.dates[i],
+      runMs: Date.now() - t0,
+      companies: dataset.companies.length,
+      documents: dataset.documents.length,
+      sessions: dataset.dates.length,
+    },
+    triage: summary,
+    calibration: {
+      brier: cal.brier, brierBaseline: cal.brierBaseline, baseRate: cal.baseRate,
+      train: cal.train, test: cal.test, reliability: cal.reliability,
+      band80: cal.band80, weights: cal.weights, horizon: cal.horizon, deciles: cal.deciles,
+    },
+    portfolio: port,
+    companies: analysed,
+    portfolioCache: port,
+  };
+}
