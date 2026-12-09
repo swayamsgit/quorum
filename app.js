@@ -590,7 +590,7 @@ function renderFeed() {
     <p class="h2">The feed · add an item, re-run the desk</p>
     <p class="lede">This is the live test the judges run. Paste anything into the feed, or fire one of the three shocks, and the desk re-verifies every document, re-runs the debate and re-sizes the book in front of you. Nothing is cached and nothing is staged.</p>
 
-    <div class="grid2">
+    <div class="grid2 feed-top">
       <div class="card">
         <div class="composer">
           <textarea id="feedText" placeholder="Paste a news item, a social post or a document…"></textarea>
