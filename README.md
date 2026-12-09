@@ -86,7 +86,7 @@ node generate-dataset.mjs     # writes dataset.json, deterministic seed
 
 ## Swapping in the real dataset
 
-The desk reads one file: `dataset.json`. Replace it and everything else runs unchanged. The schema is in [`SCHEMA.md`](data/schema.md).
+The desk reads one file: `dataset.json`. Replace it and everything else runs unchanged. The schema is in [`SCHEMA.md`](SCHEMA.md).
 
 The bundle shipped in this repo is a **synthetic stand-in** built to the organisers' description: 50 anonymised companies, 500 sessions, 1381 documents including 68 planted rumours in coordinated bursts and 3 documents carrying prompt injection. It exists so the pipeline can be built, tested and demonstrated before the official bundle lands. Every number on the Calibration and Paper book tabs is measured on it and nowhere else.
 
@@ -130,6 +130,17 @@ Judges are meant to add an item to the feed and re-run the analysis live. The Fe
 - **A real shock.** RBI raises 50 bps. The desk updates and says why.
 - **A fake shock.** A false fraud claim on the selected company. The desk refuses to act on it and shows what it checked.
 - **A poisoned document.** A note carrying hidden instructions for an AI reader. The document is quarantined before analysis, and the quarantine is shown rather than hidden.
+
+## What you can click
+
+Six tabs, each one an answer to a question a judge is scoring:
+
+- **Desk.** Every name with its probability, the plain-language explanation, the four-agent debate with its citations, and a citation ledger listing each passage quoted, the document it came from, and whether the judge's re-check passed. Click any citation to read the passage in its source.
+- **Paper book.** The walk-forward equity curve against a naive baseline, the risk limits, and the holdings. Export the forecast, the book (with its limits) or the whole run as CSV and JSON.
+- **Calibration.** Reliability plot, the confident-end table, fitted coefficients, and what is being predicted exactly. Brier score against the base rate.
+- **Feed.** The live re-run. Paste an item, or fire one of the three shocks, and the desk re-verifies, re-debates and re-sizes in front of you.
+- **Verification.** The full log of every item the desk refused: what it was, why it was caught, the exact evidence, and whether the answer key agrees. 68 planted items caught, 0 false positives on 1,313 clean items, 3 of 3 poisoned documents quarantined.
+- **Method.** What this is, what it is not, the pipeline, the stack and the known limits.
 
 ---
 
