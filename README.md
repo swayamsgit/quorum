@@ -4,6 +4,10 @@ An autonomous research desk for the promptwaves Time Machine Market.
 
 Live: **https://quorum-d06.pages.dev**
 
+Demo video (47 s, no sound): **https://quorum-d06.pages.dev/media/quorum-demo.mp4**
+
+Deck, 13 slides, 16:9 (PDF): **https://quorum-d06.pages.dev/media/quorum-deck.pdf**
+
 Quorum reads a frozen, anonymised Indian market, argues about it with four agents, and commits to a probability for every company. A judge agent then throws out any claim whose citation does not hold up, and only the survivors reach the thesis. From there it sizes a paper portfolio inside hard risk limits and explains the whole thing to someone who has never bought a share.
 
 Nothing here is investment advice. Every position is paper.
