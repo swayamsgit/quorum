@@ -513,7 +513,8 @@ function renderDiff(r) {
     <h4>what changed</h4>
     <div class="dline"><span class="dbadge ${cls}">${esc(label)}</span><p>${esc(r.reason)}</p></div>
     ${r.evidence.length ? `<div class="why ev">${esc(r.evidence.join(' \u00b7 '))}</div>` : ''}
-    ${moves ? `<ul class="dmoves">${moves}</ul>` : `<p class="caption" style="margin:10px 0 0">No name moved and the book is unchanged. The item did not reach any agent.</p>`}
+    ${moves ? `<ul class="dmoves">${moves}</ul>` : `<p class="caption" style="margin:10px 0 0">No name moved and the book is unchanged.${r.status === 'admitted' ? ' The item is in the corpus and was read; it produced no claim that could move a position.' : ' The item did not reach any agent.'}</p>`}
+    ${moves && cls === 'warn' ? `<p class="caption" style="margin:10px 0 0">Read the direction of that move carefully. The claim was refused, not believed: a refused or coordinated item in the window marks the information environment as compromised, and a compromised environment pulls every call in that name toward a coin flip. Conviction fell because the feed is dirty, not because the rumour is true.</p>` : ''}
     <p class="caption" style="margin:10px 0 0">Re-verified ${r.docs} documents, re-graded every claim, re-fitted the model and re-sized the book in ${r.ms} ms.</p>
   </div>`;
 }
@@ -658,9 +659,15 @@ async function runFeed(text, company, tier, type, source) {
   const afterProb = next.companies.find((c) => c.code === codeForDiff)?.prob ?? null;
 
   const tri = next.triage.flagged.find((d) => d.id === doc.id);
+  const movedAny = next.companies.some((c) => {
+    const b = before.companies.find((x) => x.code === c.code);
+    return b && Math.abs(c.prob - b.prob) > 0.005;
+  });
   const verdictLine = tri
     ? `The item was rejected as ${tri.status}: ${tri.reasons[0]?.text || ''}`
-    : 'The item passed verification and joined the corpus.';
+    : movedAny
+      ? 'The item was admitted and the desk read it.'
+      : 'The item was admitted to the corpus, but nothing in it could be tied to a claim, so no name moved.';
   const probLine = (beforeProb != null && afterProb != null)
     ? ` ${codeForDiff} moved from ${Math.round(beforeProb * 100)}% to ${Math.round(afterProb * 100)}%.`
     : '';
@@ -672,7 +679,7 @@ async function runFeed(text, company, tier, type, source) {
       const b = before.companies.find((x) => x.code === c.code);
       return b ? { code: c.code, from: b.prob, to: c.prob } : null;
     })
-    .filter((m) => m && Math.abs(m.to - m.from) > 0.0005)
+    .filter((m) => m && Math.abs(m.to - m.from) > 0.005)
     .sort((a, b) => Math.abs(b.to - b.from) - Math.abs(a.to - a.from))
     .slice(0, 5);
   const bh = new Map(before.portfolio.holdings.map((h) => [h.code, h.w]));
@@ -688,7 +695,10 @@ async function runFeed(text, company, tier, type, source) {
     id: doc.id,
     status: tri ? tri.status : 'admitted',
     source: doc.source,
-    reason: tri ? ((tri.reasons[0] && tri.reasons[0].text) || 'refused') : 'It passed verification and joined the corpus, so the desk read it.',
+    reason: tri ? ((tri.reasons[0] && tri.reasons[0].text) || 'refused')
+      : movedAny
+        ? 'It was admitted to the corpus and the desk read it, so the names below moved.'
+        : 'It was admitted to the corpus, but nothing in it could be tied to a claim, so no name moved.',
     evidence: tri && tri.reasons[0] ? (tri.reasons[0].evidence || []).slice(0, 4) : [],
     moved,
     bookMoves,
