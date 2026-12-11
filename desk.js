@@ -1,12 +1,13 @@
 // Quorum — the desk. Runs the whole pipeline in one call: verify the feed, parse
 // the filings, fit the model walk-forward, hold the debate, size the paper book.
-import { triage } from './triage.js';
-import { prepare } from './features.js';
-import { calibrate, predictAll } from './model.js';
-import { runAgents } from './agents.js';
-import { judge } from './judge.js';
-import { backtest, buildPortfolio } from './portfolio.js';
-import { narrate } from './narrate.js';
+import { triage } from './triage.js?v=1796907243';
+import { prepare } from './features.js?v=1796907243';
+import { calibrate, predictAll } from './model.js?v=1796907243';
+import { runAgents } from './agents.js?v=1796907243';
+import { judge } from './judge.js?v=1796907243';
+import { backtest, buildPortfolio } from './portfolio.js?v=1796907243';
+import { narrate } from './narrate.js?v=1796907243';
+import { runRedTeam } from './redteam.js?v=1796907243';
 
 /**
  * Scorecard for the verification pass.
@@ -73,7 +74,7 @@ export function runDesk(dataset, opts = {}) {
     const verdict = judge({ agents: debate.agents, pred: p, dataset, triaged, band80: cal.band80 });
     return {
       ...p,
-      name: p.code,
+      name: (ctx.companies[ci] && ctx.companies[ci].name) || p.code,
       debate,
       verdict,
       plain: narrate({ pred: p, verdict, code: p.code, dates: dataset.dates, asOf: dataset.dates[i] }),
@@ -85,10 +86,13 @@ export function runDesk(dataset, opts = {}) {
   if (!port) {
     const guardrailed = backtest(ctx, { mode: 'guardrailed' });
     const naive = backtest(ctx, { mode: 'naive' });
-    port = buildPortfolio(ctx, { guardrailed, naive });
+    port = buildPortfolio(ctx, { guardrailed, naive, ranked: preds });
   }
 
   const summary = triageSummary(triaged, dataset);
+  // the scorecard is the desk's own red team, planted into this corpus on every
+  // run, so the numbers on the Verification tab are measured on the real feed
+  const scorecard = opts.scorecard || runRedTeam(dataset);
   const held = new Set(port.holdings.map((h) => h.code));
   for (const a of analysed) a.held = held.has(a.code);
 
@@ -101,11 +105,11 @@ export function runDesk(dataset, opts = {}) {
       documents: dataset.documents.length,
       sessions: dataset.dates.length,
     },
-    triage: summary,
+    triage: { by: summary.by, scorecard, flagged: summary.flagged },
     calibration: {
       brier: cal.brier, brierBaseline: cal.brierBaseline, baseRate: cal.baseRate,
       train: cal.train, test: cal.test, reliability: cal.reliability,
-      band80: cal.band80, weights: cal.weights, horizon: cal.horizon, deciles: cal.deciles,
+      band80: cal.band80, weights: cal.weights, horizon: cal.horizon, deciles: cal.deciles, folds: cal.folds,
     },
     portfolio: port,
     companies: analysed,
