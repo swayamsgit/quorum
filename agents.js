@@ -1,6 +1,6 @@
 // Quorum — the debating agents. Each one reads a different part of the corpus and
 // has to show its work: every argument carries a citation the judge can check.
-import { sentences, clamp } from './core.js';
+import { sentences, clamp } from './core.js?v=1796907243';
 
 export function priceCite(dataset, code, day) {
   const c = dataset.companies.find((x) => x.code === code);
@@ -47,17 +47,31 @@ export function runAgents({ dataset, triaged, ctx, ci, i, pred }) {
   const fundArgs = [];
   let fundStance = 0;
   if (fund) {
-    const revCite = docCite(fDoc, /Revenue from operations/);
-    const trendWords = fund.revYoY > 12 ? 'well ahead of' : fund.revYoY > 5 ? 'ahead of' : fund.revYoY > 0 ? 'in line with' : 'behind';
-    fundArgs.push({
-      point: `Revenue grew ${fund.revYoY}% year on year in the last reported quarter, ${trendWords} what this company usually prints.`,
-      citations: [revCite].filter(Boolean),
-    });
-    const mCite = docCite(fDoc, /EBITDA was/);
-    fundArgs.push({
-      point: `Operating margin came in at ${fund.margin}%, ${fund.marginDelta >= 0 ? 'up' : 'down'} ${Math.abs(fund.marginDelta).toFixed(1)} points on the quarter before.`,
-      citations: [mCite].filter(Boolean),
-    });
+    if (Number.isFinite(fund.revYoY)) {
+      const trendWords = fund.revYoY > 12 ? 'well ahead of' : fund.revYoY > 5 ? 'ahead of' : fund.revYoY > 0 ? 'in line with' : 'behind';
+      fundArgs.push({
+        point: `Revenue grew ${fund.revYoY}% year on year in the quarter ended ${fund.date}, ${trendWords} what this company usually prints.`,
+        citations: [docCite(fDoc, /Revenue from operations/)].filter(Boolean),
+      });
+    } else if (Number.isFinite(fund.patYoY)) {
+      fundArgs.push({
+        point: fund.revenue != null
+          ? `Revenue for the quarter ended ${fund.date} was ₹${fund.revenue.toLocaleString('en-IN')} crore, with profit ${fund.patYoY >= 0 ? 'up' : 'down'} ${Math.abs(fund.patYoY)}% year on year.`
+          : `Profit for the quarter ended ${fund.date} was ${fund.patYoY >= 0 ? 'up' : 'down'} ${Math.abs(fund.patYoY)}% on a year earlier. The statement does not give a revenue figure this desk can compare, so the margin below carries the read.`,
+        citations: [docCite(fDoc, /Profit after tax/)].filter(Boolean),
+      });
+    }
+    if (Number.isFinite(fund.margin)) {
+      const delta = Number.isFinite(fund.marginDelta)
+        ? Math.abs(fund.marginDelta) < 0.05
+          ? ', flat on the quarter before'
+          : `, ${fund.marginDelta >= 0 ? 'up' : 'down'} ${Math.abs(fund.marginDelta).toFixed(1)} points on the quarter before`
+        : '';
+      fundArgs.push({
+        point: `Net margin came in at ${fund.margin}% of revenue in the quarter ended ${fund.date}${delta}.`,
+        citations: [docCite(fDoc, /Net margin|EBITDA was/)].filter(Boolean),
+      });
+    }
     if (fund.guidance) {
       fundArgs.push({
         point: `Management's own words on the outlook: ${fund.guidance}.`,
