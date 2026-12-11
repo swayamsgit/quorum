@@ -584,3 +584,13 @@ textarea::placeholder{color:var(--dimmer)}
 .decomp .s{font:400 10px/1.35 var(--sans);color:var(--dimmer)}
 .decomp .op{font:400 15px/1 var(--mono);color:var(--dimmer);padding-bottom:12px}
 @media (max-width:560px){.decomp{gap:8px}.decomp .op{padding-bottom:0}}
+
+/* the company's real name under its ticker */
+.nmline{font:400 13px/1.35 var(--serif, Georgia, serif);color:#6B6152;margin:-2px 0 4px;letter-spacing:.01em}
+/* the data-sources table on the Method tab */
+table.src{width:100%;border-collapse:collapse;margin:14px 0 18px;font-size:13px}
+table.src th{text-align:left;font:500 10px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:#8A8172;padding:0 12px 8px 0;border-bottom:1px solid #DED5C4}
+table.src td{padding:10px 12px 10px 0;border-bottom:1px solid #EDE6D8;vertical-align:top;color:#3A342B;line-height:1.45}
+table.src td:first-child{width:26%;font-weight:600}
+table.src td:last-child{width:34%;color:#6B6152;font-size:12.5px}
+table.src a{color:#1E4D3B}
