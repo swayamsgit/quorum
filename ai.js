@@ -525,4 +525,4 @@ export function mountAi(hostApi) {
     // a status the rest of the page can read
     tally: () => ({ ok: mem.claims.filter((c) => c.ok).length, total: mem.claims.length }),
   };
-                                          }
+}
