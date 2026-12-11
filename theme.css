@@ -391,3 +391,130 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 #view-feed .item:hover{background:rgba(25,21,16,.02)}
 @media (prefers-reduced-motion:reduce){.rrow{transition:none}}
 @media (max-width:560px){.wrap{padding-bottom:36px}#view-feed .item .txt{font-size:13.5px}}
+
+/* ---------- language switch: plain-language layer only ---------- */
+.lang{
+  font:500 10px/1 var(--data);letter-spacing:.12em;color:var(--ink-3);
+  background:none;border:1px solid var(--rule-2);border-radius:0;
+  padding:6px 10px;margin-right:10px;cursor:pointer;
+}
+.lang:hover{color:var(--ink);border-color:var(--ink-3)}
+.lang[aria-pressed="true"]{color:var(--oxblood);border-color:var(--oxblood)}
+/* Devanagari needs a font that actually has the glyphs */
+.plain p, .plain h3, .lang{font-family:var(--text),var(--sans),"Noto Sans Devanagari","Nirmala UI",system-ui,sans-serif}
+
+/* ---------- price chart on the dossier ---------- */
+.pchart{border-top:1px solid var(--rule);margin-top:26px;padding-top:18px}
+.pchart-h{display:flex;align-items:baseline;justify-content:space-between;gap:18px;margin-bottom:10px}
+.pchart-h span:first-child{font:500 10px/1 var(--data);letter-spacing:.18em;text-transform:uppercase;color:var(--ink-3)}
+.pchart-h .note{font:400 11px/1.4 var(--text);color:var(--ink-3);text-align:right}
+.pchart-svg{display:block;width:100%;height:auto}
+.pchart-key{display:flex;align-items:center;gap:16px;margin-top:8px;font:400 11px/1 var(--data);color:var(--ink-2)}
+.pchart-key .sw{display:inline-block;width:14px;height:2px;margin-right:6px;vertical-align:middle}
+.pchart-key .note{margin-left:auto;color:var(--ink-3);font:400 11px/1.4 var(--text);text-align:right}
+@media (max-width:900px){.pchart-key{flex-wrap:wrap}.pchart-key .note{margin-left:0;text-align:left}}
+
+/* ---------- copy link on the dossier ---------- */
+.copy{
+  margin-top:10px;font:500 9.5px/1 var(--data);letter-spacing:.14em;text-transform:uppercase;
+  color:var(--ink-3);background:none;border:1px solid var(--rule-2);border-radius:0;
+  padding:5px 8px;cursor:pointer;
+}
+.copy:hover{color:var(--oxblood);border-color:var(--oxblood)}
+
+/* ---------- sector filter in the rail ---------- */
+.rail-sector{
+  width:100%;margin-top:8px;font:500 10px/1 var(--data);letter-spacing:.1em;text-transform:uppercase;
+  color:var(--ink-2);background:none;border:1px solid var(--rule-2);border-radius:0;
+  padding:7px 8px;cursor:pointer;appearance:none;
+  background-image:linear-gradient(45deg,transparent 50%,var(--ink-3) 50%),linear-gradient(135deg,var(--ink-3) 50%,transparent 50%);
+  background-position:calc(100% - 14px) 50%,calc(100% - 9px) 50%;
+  background-size:5px 5px,5px 5px;background-repeat:no-repeat;
+}
+.rail-sector:hover{border-color:var(--ink-3);color:var(--ink)}
+
+/* ---------- what made this call ---------- */
+.contrib{border-top:1px solid var(--rule);margin-top:24px;padding-top:16px}
+.contrib-h{display:flex;align-items:baseline;justify-content:space-between;gap:18px;margin-bottom:12px}
+.contrib-h span:first-child{font:500 10px/1 var(--data);letter-spacing:.18em;text-transform:uppercase;color:var(--ink-3)}
+.contrib-h .note{font:400 11px/1.4 var(--text);color:var(--ink-3);text-align:right}
+.cbar{display:grid;grid-template-columns:230px 1fr 62px;align-items:center;gap:14px;padding:5px 0}
+.clabel b{font:500 12px/1.3 var(--text);color:var(--ink)}
+.clabel span{display:block;font:400 10px/1.3 var(--data);color:var(--ink-3);letter-spacing:.06em}
+.ctrack{height:6px;background:var(--rule);position:relative}
+.cfill{display:block;height:100%}
+.cfill.pos{background:var(--ink-2)}
+.cfill.neg{background:var(--oxblood)}
+.cval{font:500 12px/1 var(--data);text-align:right}
+.cval.pos{color:var(--ink-2)}
+.cval.neg{color:var(--oxblood)}
+@media (max-width:900px){.cbar{grid-template-columns:150px 1fr 54px;gap:10px}}
+.cval small{font:400 9px/1 var(--data);color:var(--ink-3);margin-left:2px;letter-spacing:.06em}
+.rrow-empty{padding:16px 10px;font:400 11px/1.5 var(--text);color:var(--ink-3)}
+
+/* ---------- feed composer: tighter, no dead space ---------- */
+.feed-top .card .composer{gap:12px}
+.composer textarea{min-height:150px;font:400 14px/1.6 var(--text);padding:14px 14px;resize:vertical}
+.composer .row{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:stretch}
+.composer .row select{width:100%;font:500 10.5px/1 var(--data);letter-spacing:.1em;text-transform:uppercase;padding:11px 10px;appearance:none;
+  background-image:linear-gradient(45deg,transparent 50%,var(--ink-3) 50%),linear-gradient(135deg,var(--ink-3) 50%,transparent 50%);
+  background-position:calc(100% - 14px) 50%,calc(100% - 9px) 50%;background-size:5px 5px,5px 5px;background-repeat:no-repeat}
+.composer .row #runFeed{grid-column:1 / -1;justify-content:center}
+#view-feed .shocks{display:grid;gap:8px}
+#view-feed .hint{margin-top:12px}
+@media (max-width:620px){.composer .row{grid-template-columns:1fr}}
+.feed-top .card .composer{grid-template-rows:1fr auto}
+.composer .row #runFeed{grid-column:1 / -1;justify-content:center;height:46px;padding:0}
+
+/* ---------- rail sparkline: 60-session trend at the end of each row ---------- */
+.rrow .brow{grid-column:1/-1;display:flex;align-items:center;gap:9px;margin-top:5px}
+.rrow .brow .bar{flex:1;margin-top:0}
+.rrow .spark{flex:0 0 auto;color:var(--green);opacity:.8}
+.rrow .spark.dn{color:var(--oxblood)}
+.rrow:hover .spark,.rrow.on .spark{opacity:1}
+
+/* ---------- peer strip ---------- */
+.peers{border:1px solid var(--rule);background:var(--paper-2);padding:14px 16px 12px;margin-top:18px}
+.peers .pchart-h{margin-bottom:10px}
+.peer-row{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.peer{display:grid;grid-template-columns:1fr auto;gap:2px 6px;align-items:baseline;text-align:left;cursor:pointer;
+  background:var(--paper);border:1px solid var(--rule-2);padding:9px 10px;font:inherit;color:var(--ink)}
+.peer:hover{border-color:var(--ink);background:var(--paper-3)}
+.peer .pc{font:500 11.5px/1.2 var(--data);letter-spacing:.06em}
+.peer .pp{font:400 13px/1 var(--display)}
+.peer .pp.neg{color:var(--oxblood)}
+.peer .pe{grid-column:1/-1;font:400 10px/1.3 var(--data);color:var(--ink-3)}
+.peer .pe.neg{color:var(--oxblood)}
+@media (max-width:760px){.peer-row{grid-template-columns:repeat(2,1fr)}}
+/* ---------- keyboard sheet ---------- */
+.keys-btn{font:500 11px/1 var(--data);width:26px;height:26px;border:1px solid var(--rule-2);background:none;color:var(--ink-3);cursor:pointer;margin-right:8px}
+.keys-btn:hover{border-color:var(--ink);color:var(--ink)}
+.keys{position:fixed;inset:0;background:rgba(25,21,16,.42);display:flex;align-items:center;justify-content:center;z-index:60;padding:20px}
+.keys[hidden]{display:none}
+.keys-card{background:var(--paper);border:1px solid var(--ink);max-width:430px;width:100%;padding:18px 20px 14px}
+.keys-h{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--rule);padding-bottom:8px;margin-bottom:10px}
+.keys-h span{font:500 9.5px/1 var(--data);letter-spacing:.18em;text-transform:uppercase;color:var(--ink-3)}
+.keys-x{background:none;border:0;font:400 10px/1 var(--data);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);cursor:pointer}
+.keys-x:hover{color:var(--ink)}
+.keys dl{display:grid;grid-template-columns:auto 1fr;gap:7px 16px;margin:0 0 12px}
+.keys dt{font:500 11px/1.3 var(--data);color:var(--ink);white-space:nowrap}
+.keys dd{margin:0;font:400 12.5px/1.35 var(--text);color:var(--ink-2)}
+
+.keys-tab{margin-left:auto;align-self:center;margin-right:2px}
+
+/* ---------- narrow screens: keep the masthead on one line ---------- */
+@media (max-width:1420px){
+  .top-meta{gap:0 12px;font-size:10.5px}
+  .top-meta span{letter-spacing:.02em}
+  .top-right{gap:10px}
+  .pill.paper{letter-spacing:.1em}
+}
+@media (max-width:1180px){ .top-meta span:nth-child(2){display:none} }
+
+.callcite{margin-top:9px;font:400 10px/1.3 var(--data);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);text-align:right}
+
+.rail-filters{display:flex;gap:8px;align-items:stretch}
+.rail-filters .rail-sector{flex:1;min-width:0}
+.rail-held{font:500 9.5px/1 var(--data);letter-spacing:.12em;text-transform:uppercase;padding:0 11px;background:var(--paper);border:1px solid var(--rule-2);color:var(--ink-3);cursor:pointer}
+.rail-held:hover{border-color:var(--ink);color:var(--ink)}
+.rail-held.on{background:var(--ink);border-color:var(--ink);color:var(--paper)}
