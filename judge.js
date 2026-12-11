@@ -1,6 +1,6 @@
 // Quorum — the judge. Nothing reaches the thesis until its citation is checked
 // against the document it claims to quote.
-import { clamp } from './core.js';
+import { clamp } from './core.js?v=1796907243';
 
 export function verifyCitation(cite, { dataset, triaged }) {
   if (!cite) return { ok: false, why: 'no citation' };
