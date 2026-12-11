@@ -1,8 +1,8 @@
 // Quorum — the forecast model and its honest scorecard.
 // A logistic model over nine evidence features, fitted walk-forward: it only ever
 // trains on windows that closed before the window it is scored on.
-import { FEATURES, featuresAt, labelAt } from './features.js';
-import { mean, sd, sigmoid, clamp } from './core.js';
+import { FEATURES, featuresAt, labelAt } from './features.js?v=1796907243';
+import { mean, sd, sigmoid, clamp } from './core.js?v=1796907243';
 
 function standardise(X) {
   const k = X[0].length;
@@ -75,36 +75,54 @@ export function reliability(preds, ys, bins = 5) {
   return out;
 }
 
-// Fit the model walk-forward and score it on the window it never saw.
-export function calibrate(ctx, { horizon = 20, split = 0.7, l2 = 0.03 } = {}) {
-  const cut = Math.floor((70 + (ctx.N - horizon - 1)) * split / 1) ;
-  const train = buildSamples(ctx, { from: 70, to: Math.min(cut, ctx.N - horizon - 1), step: 2, horizon });
-  const test = buildSamples(ctx, { from: Math.min(cut + 2, ctx.N - horizon - 1), to: ctx.N - horizon - 1, step: 1, horizon });
-  const scaler = standardise(train.X);
-  const Xt = train.X.map(scaler.apply);
-  const model = fitLogistic(Xt, train.y, { l2 });
-  const Xs = test.X.map(scaler.apply);
-  const preds = Xs.map(model.predict);
-  const baseRate = mean(train.y);
-  const basePreds = preds.map(() => baseRate);
-  const res = preds.map((p, i) => Math.abs(p - test.y[i]));
+// Fit the model walk-forward and score it only on windows it never trained on.
+//
+// One holdout split tells you almost nothing on 400 sessions: the number moves by
+// more than the effect you are trying to measure. So the scorecard is built from
+// rolling folds instead: train up to a cut, predict the next 60 sessions, move the
+// cut forward, refit. Every prediction in the scorecard is out of sample, and the
+// whole two-year window contributes to it.
+export function calibrate(ctx, { horizon = 20, l2 = 0.15, refit = 60, start = 130 } = {}) {
+  const lastScorable = ctx.N - horizon - 1;
+  const preds = [], ys = [], bases = [];
+  const folds = [];
+
+  for (let cut = start; cut < lastScorable; cut += refit) {
+    const train = buildSamples(ctx, { from: 70, to: cut - 1, step: 3, horizon });
+    if (train.y.length < 200) continue;
+    const scaler = standardise(train.X);
+    const model = fitLogistic(train.X.map(scaler.apply), train.y, { l2 });
+    const baseRate = mean(train.y);
+    const test = buildSamples(ctx, { from: cut, to: Math.min(cut + refit - 1, lastScorable), step: 1, horizon });
+    if (!test.X.length) continue;
+    const p = test.X.map((r) => model.predict(scaler.apply(r)));
+    for (let k = 0; k < p.length; k++) { preds.push(p[k]); ys.push(test.y[k]); bases.push(baseRate); }
+    folds.push({ cut, from: cut, to: Math.min(cut + refit - 1, lastScorable), n: test.y.length, baseRate });
+  }
+
+  // the model that produces today's forecast is fitted on everything up to today
+  const all = buildSamples(ctx, { from: 70, to: lastScorable, step: 3, horizon });
+  const scaler = standardise(all.X);
+  const model = fitLogistic(all.X.map(scaler.apply), all.y, { l2 });
+
+  const res = preds.map((p, i) => Math.abs(p - ys[i]));
   const sorted = [...res].sort((a, b) => a - b);
   const q80 = sorted.length ? sorted[Math.floor(sorted.length * 0.8)] : 0.4;
-  // how the confident end of the book actually did
-  const hi = preds.map((p, i) => ({ p, y: test.y[i] })).filter((x) => x.p >= 0.55);
-  const lo = preds.map((p, i) => ({ p, y: test.y[i] })).filter((x) => x.p <= 0.45);
-  const deciles = {
-    hiN: hi.length, hiRate: hi.length ? mean(hi.map((x) => x.y)) : null,
-    loN: lo.length, loRate: lo.length ? mean(lo.map((x) => x.y)) : null,
-  };
+  const hi = preds.map((p, i) => ({ p, y: ys[i] })).filter((x) => x.p >= 0.55);
+  const lo = preds.map((p, i) => ({ p, y: ys[i] })).filter((x) => x.p <= 0.45);
+
   return {
-    model, scaler, horizon, deciles,
-    train: { n: train.y.length, from: 70, to: Math.min(cut, ctx.N - horizon - 1), baseRate },
-    test: { n: test.y.length, from: Math.min(cut + 2, ctx.N - horizon - 1) },
-    brier: brier(preds, test.y),
-    brierBaseline: brier(basePreds, test.y),
-    baseRate,
-    reliability: reliability(preds, test.y),
+    model, scaler, horizon, folds,
+    deciles: {
+      hiN: hi.length, hiRate: hi.length ? mean(hi.map((x) => x.y)) : null,
+      loN: lo.length, loRate: lo.length ? mean(lo.map((x) => x.y)) : null,
+    },
+    train: { n: all.y.length, from: 70, to: lastScorable, baseRate: mean(all.y), folds: folds.length },
+    test: { n: ys.length, from: start, folds: folds.length },
+    brier: brier(preds, ys),
+    brierBaseline: brier(bases, ys),
+    baseRate: mean(ys),
+    reliability: reliability(preds, ys),
     band80: Math.max(0.06, Math.min(0.22, q80)),
     weights: Object.fromEntries(FEATURES.map((k, j) => [k, model.w[j]])),
   };
@@ -117,11 +135,16 @@ export function predictAll(ctx, cal, i = ctx.N - 1) {
     let p = cal.model.predict(x);
     // a compromised information environment shrinks the call toward a coin flip
     if (f.hype) p = 0.5 + (p - 0.5) * 0.75;
+    // what each feature did to this call, in log-odds points: weight x standardised value
+    const contrib = FEATURES.map((k, j) => ({ key: k, z: x[j], w: cal.model.w[j], points: cal.model.w[j] * x[j] }));
     return {
       code: c.code, sector: c.sector,
       raw: cal.model.predict(x),
       prob: clamp(p, 0.05, 0.95),
       features: f,
+      contrib,
+      intercept: cal.model.b,
+      shrunkByHype: !!f.hype,
       direction: p >= 0.5 ? 'outperform' : 'underperform',
     };
   });
