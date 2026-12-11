@@ -3,14 +3,15 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Quorum — an autonomous research desk</title>
-<meta name="description" content="Quorum is a multi-agent research desk for the promptwaves Time Machine Market. It reads filings, debates, cites every claim, rejects manipulation and builds a risk-managed paper portfolio." />
+<title>Quorum — an autonomous research desk for Indian equities</title>
+<meta name="description" content="Quorum is a multi-agent research desk running on real NSE prices, reported results and published news. Four agents argue, a judge checks every citation against the document it quotes, manipulation is refused before any agent reads it, and the paper book is built inside hard risk limits." />
 <link rel="icon" href="favicon.svg" type="image/svg+xml" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,400&family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;0,6..72,500;1,6..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="styles.css" />
-<link rel="stylesheet" href="theme.css" />
+<link rel="stylesheet" href="styles.css?v=20261210e" />
+<link rel="stylesheet" href="theme.css?v=20261210e" />
+<link rel="stylesheet" href="ai.css?v=20261210e" />
 </head>
 <body>
 <a class="skip" href="#main">Skip to the desk</a>
@@ -22,7 +23,7 @@
     <div class="boot-sub">autonomous research desk</div>
     <ol class="boot-steps" id="bootSteps">
       <li data-s="0">verifying the feed</li>
-      <li data-s="1">parsing filings and calls</li>
+      <li data-s="1">parsing reported results</li>
       <li data-s="2">fitting the forecast model</li>
       <li data-s="3">convening the desk</li>
       <li data-s="4">sizing the paper book</li>
@@ -37,6 +38,7 @@
   </div>
   <div class="top-meta" id="topMeta"></div>
   <div class="top-right">
+    <button class="lang" id="langToggle" aria-label="Switch the plain-language read between English and Hindi">हिंदी</button>
     <span class="pill paper">PAPER · EDUCATION ONLY</span>
   </div>
 </header>
@@ -48,6 +50,8 @@
   <button data-tab="feed" role="tab" id="tab-feed" aria-selected="false" aria-controls="view-feed">Feed</button>
   <button data-tab="verify" role="tab" id="tab-verify" aria-selected="false" aria-controls="view-verify">Verification</button>
   <button data-tab="method" role="tab" id="tab-method" aria-selected="false" aria-controls="view-method">Method</button>
+  <button data-tab="ai" role="tab" id="tab-ai" aria-selected="false" aria-controls="view-ai">Ask the desk</button>
+    <button class="keys-btn keys-tab" id="keysBtn" aria-label="Keyboard shortcuts" title="Keyboard shortcuts">?</button>
 </nav>
 
 <main id="main" role="main">
@@ -59,6 +63,10 @@
           <button class="on" data-sort="prob">conviction</button>
           <button data-sort="mom">momentum</button>
           <button data-sort="code">code</button>
+        </div>
+        <div class="rail-filters">
+          <select id="sector" class="rail-sector" aria-label="Filter companies by sector"></select>
+          <button id="heldOnly" class="rail-held" aria-pressed="false" title="show only the names the book holds">held</button>
         </div>
       </div>
       <div class="rail-list" id="railList" role="list" aria-label="Companies, ordered by conviction"></div>
@@ -72,6 +80,7 @@
   <section class="view" id="view-feed" role="tabpanel" aria-labelledby="tab-feed"></section>
   <section class="view" id="view-verify" role="tabpanel" aria-labelledby="tab-verify"></section>
   <section class="view" id="view-method" role="tabpanel" aria-labelledby="tab-method"></section>
+  <section class="view" id="view-ai" role="tabpanel" aria-labelledby="tab-ai"></section>
 </main>
 
 <div class="cite-panel" id="citePanel" hidden>
@@ -83,6 +92,6 @@
   <span id="footStats"></span>
 </footer>
 
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js?v=20261210e"></script>
 </body>
 </html>
