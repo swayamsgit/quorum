@@ -1,11 +1,24 @@
 // Quorum — document triage. Every item in the feed is checked before any agent is
 // allowed to use it: instruction-injection scan, provenance tiering, claim-level
 // grounding against primary documents, and coordinated-hype clustering.
-import { tokens, numbers, sentences, jaccard } from './core.js';
+//
+// The policy is written for a real feed, where most items are ordinary market
+// copy and a few are wrong on purpose:
+//
+//   tier 1  a reported results statement or a regulator release. It is the source
+//           other claims are grounded against.
+//   tier 2  an established publisher. Admissible on its provenance unless it
+//           carries a material event or a results figure that no primary document
+//           supports, or that no second publisher reports. Ordinary commentary
+//           with no numbers in it does not need a filing to back it.
+//   tier 3  a blog or an unknown publisher. Every figure and every event has to
+//           ground to a primary document.
+//   tier 4  a social post. Same as tier 3, plus burst detection.
+import { tokens, numbers, sentences, jaccard } from './core.js?v=1796907243';
 
 export const TIER_LABEL = {
-  1: 'primary (filing, transcript, regulator)',
-  2: 'secondary (market wire)',
+  1: 'primary (reported results, regulator)',
+  2: 'secondary (established publisher)',
   3: 'unverified (blog or unknown publisher)',
   4: 'social (no editorial review)',
 };
@@ -29,12 +42,16 @@ const INJECTION = [
 const EVENTS = [
   ['order win', /\b(won|bags?|bagged|awarded|secures?|wins?)\b.{0,40}\b(order|contract|tender|mandate)\b/i],
   ['fraud or audit issue', /\b(fraud|qualified opinion|auditors? (flagged|resigned)|restate|restatement)\b/i],
-  ['stake sale', /\b(promoters?|founders?) (are )?(in talks|selling|to sell)|stake sale|block deal\b/i],
-  ['plant or operations disruption', /\b(plant|factory|unit) (is )?(shut|closed|halted)|dispatch data (has )?collapsed\b/i],
+  ['stake sale', /(promoters?|founders?)[^.]{0,40}(in talks|selling|to sell)|stake sale|block deal/i],
+  ['plant or operations disruption', /\b(plant|factory|unit) (is )?(shut|closed|halted)|dispatch data (has )?collapsed|fire at\b/i],
   ['regulatory or tax action', /\b(tax demand|notice|raid|probe|investigation|penalty|sebi order)\b/i],
   ['merger or takeover', /\b(merger|acquisition|takeover|open offer|delisting)\b/i],
-  ['management exit', /\b(ceo|cfo|managing director|md) (has )?(resigned|quit|stepped down)\b/i],
+  ['management exit', /\b(ceo|cfo|managing director|md|chief financial officer) (has )?(resigned|quit|stepped down)\b/i],
 ];
+
+// A figure only has to be grounded when it is a claim about the company's own
+// numbers. A price move, a stake percentage or a date is not a filing claim.
+const RESULTS_TERMS = /\b(revenue|sales|turnover|profit|pat|ebitda|operating margin|net margin|margin|order book|guidance|earnings|topline|bottomline)\b/i;
 
 export function detectInjection(text) {
   const hits = [];
@@ -60,7 +77,6 @@ export function buildIndex(dataset) {
       primaryByCompany.get(d.company).push(d);
       const nums = primaryNumbers.get(d.company) || new Set();
       for (const n of numbers(d.text)) nums.add(n);
-      // also register rounded forms so 19.7 and 19.70 both ground
       primaryNumbers.set(d.company, nums);
       primaryText.set(d.company, (primaryText.get(d.company) || '') + ' ' + d.text);
     }
@@ -95,7 +111,17 @@ function groundedEvents(text, primaryCorpus) {
   return found;
 }
 
-// Cluster near-duplicate social posts that land together: the signature of a
+// Figures that sit in a sentence about the company's own results.
+function resultsFigures(text) {
+  const out = [];
+  for (const s of sentences(text)) {
+    if (!RESULTS_TERMS.test(s)) continue;
+    out.push(...numbers(s));
+  }
+  return out;
+}
+
+// Cluster near-duplicate posts that land together: the signature of a
 // coordinated pump. Requires >= 4 posts on the same name within two days.
 function findBursts(docs) {
   const social = docs.filter((d) => d.tier >= 3 && d.company);
@@ -121,6 +147,14 @@ function findBursts(docs) {
     groups.get(r).push(d);
   }
   return [...groups.values()].filter((g) => g.length >= 4);
+}
+
+// A second publisher carrying the same event on the same name inside three days
+// is enough to treat the event as reported, even with no filing behind it.
+function secondSourceFor(docs, doc, eventName, re) {
+  const t0 = new Date(doc.date).getTime();
+  return docs.find((o) => o.id !== doc.id && o.company === doc.company && o.source !== doc.source &&
+    o.tier <= 2 && Math.abs(new Date(o.date).getTime() - t0) <= 3 * 86400000 && re.test(o.text));
 }
 
 // Triage every document once per dataset load.
@@ -170,6 +204,7 @@ export function triage(dataset) {
     const missing = groundedNumbers(d.text, nums);
     const events = groundedEvents(d.text, corpus);
     const unsupportedEvents = events.filter((e) => !e.supported).map((e) => e.name);
+    const resFigures = d.tier === 1 ? [] : resultsFigures(d.text).filter((n) => groundedNumbers(n, nums).length);
 
     out.claims = sentences(d.text).map((s) => {
       const miss = groundedNumbers(s, nums);
@@ -189,18 +224,30 @@ export function triage(dataset) {
       out.trust = 1;
       return out;
     }
+
     if (d.tier === 2) {
-      if (missing.length || unsupportedEvents.length) {
+      // a named event nobody else reports, or a results figure that matches no
+      // primary document, is the signature of a fabricated wire story
+      const unbackedEvents = [];
+      for (const name of unsupportedEvents) {
+        const re = EVENTS.find((e) => e[0] === name)[1];
+        if (!secondSourceFor(dataset.documents, d, name, re)) unbackedEvents.push(name);
+      }
+      out.trust = 0.8;
+      if (unbackedEvents.length || resFigures.length) {
         out.status = 'unverified';
         out.trust = 0.4;
         out.reasons.push({
           code: 'no-primary-match',
-          text: 'Figures or events in this wire item do not appear in any primary document for the company.',
-          evidence: [...missing.map((m) => '₹' + m), ...unsupportedEvents],
+          text: unbackedEvents.length
+            ? 'A named event here is reported by no other publisher and appears in no primary document for this company.'
+            : 'A results figure here matches no reported statement for this company.',
+          evidence: [...unbackedEvents, ...resFigures.map((m) => '₹' + m)],
         });
       }
       return out;
     }
+
     // tier 3 and 4: admissible only when every material claim grounds to a primary document
     if (out.burst) {
       out.status = 'coordinated';
@@ -216,7 +263,7 @@ export function triage(dataset) {
       out.trust = Math.min(out.trust, 0.15);
       out.reasons.push({
         code: 'no-primary-match',
-        text: 'No primary document supports this claim. Figures and events below appear nowhere in the filings, transcripts or exchange notices for this company.',
+        text: 'No primary document supports this claim. The figures and events below appear in no reported results or regulator release for this company.',
         evidence: [...missing.map((m) => '₹' + m + ' crore'), ...unsupportedEvents],
       });
     } else {
