@@ -2,9 +2,9 @@
 // Limits are hard and enforced while the book is built, not after: six names,
 // 20% per position, 35% per sector, and the book halves when it is 8% below its
 // own high-water mark.
-import { featuresAt, FEATURES } from './features.js';
-import { buildSamples, fitLogistic } from './model.js';
-import { mean, sd, clamp } from './core.js';
+import { featuresAt, FEATURES } from './features.js?v=1796907243';
+import { buildSamples, fitLogistic } from './model.js?v=1796907243';
+import { mean, sd, clamp } from './core.js?v=1796907243';
 
 const RF = 0.065;
 
@@ -50,7 +50,7 @@ function rankNaive(ctx, i) {
 
 export function backtest(ctx, {
   mode = 'guardrailed', startIdx = 130, refitEvery = 60, topK = 6, maxPos = 0.2,
-  maxSector = 0.35, ddLimit = 0.08, minProb = 0.52, horizon = 5, fast = false,
+  maxSector = 0.35, ddLimit = 0.08, minProb = 0, horizon = 20, fast = false,
 } = {}) {
   const N = ctx.N;
   let model = null, scaler = null;
@@ -128,12 +128,29 @@ export function stressBook(book, shocks = [-0.05, -0.08, -0.12, -0.20]) {
   });
 }
 
-export function buildPortfolio(ctx, { guardrailed, naive }) {
+export function buildPortfolio(ctx, { guardrailed, naive, ranked = null }) {
   const holdings = guardrailed.holdings.map((h) => {
     const ci = ctx.companies.findIndex((c) => c.code === h.code);
     const f = featuresAt(ctx, ci, ctx.N - 1);
     return { ...h, features: f, sector: ctx.companies[ci].sector };
-  });
+  }).filter((h) => !h.features.hype);
+
+  // If a held name is carrying unverified or coordinated items today, the desk does
+  // not keep the slot in cash: it takes the next best name whose feed is clean.
+  if (ranked && holdings.length < (guardrailed.holdings.length)) {
+    const have = new Set(holdings.map((h) => h.code));
+    const secW = new Map();
+    for (const h of holdings) secW.set(h.sector, (secW.get(h.sector) || 0) + h.w);
+    for (const c of ranked) {
+      if (holdings.length >= 6) break;
+      if (have.has(c.code) || c.features.hype) continue;
+      const s = secW.get(c.sector) || 0;
+      if (s + 0.2 > 0.35 + 1e-9) continue;
+      holdings.push({ code: c.code, sector: c.sector, prob: c.prob, w: Math.min(0.2, 1 / 6), features: c.features });
+      have.add(c.code);
+      secW.set(c.sector, s + Math.min(0.2, 1 / 6));
+    }
+  }
   const invested = holdings.reduce((s, h) => s + h.w, 0);
   const book = {
     holdings,
