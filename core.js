@@ -29,6 +29,8 @@ export function numbers(text) {
   while ((m = re.exec(text || ''))) {
     const raw = m[0].replace(/,/g, '');
     const v = Number(raw);
+    // a bare four-digit year is a date, not a figure
+    if (!raw.includes('.') && !m[0].includes(',') && /^(19|20|21)\d\d$/.test(raw)) continue;
     if (Number.isFinite(v) && (raw.includes('.') || v >= 100)) out.push(raw);
   }
   return out;
