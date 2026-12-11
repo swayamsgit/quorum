@@ -16,19 +16,21 @@ export function narrate({ pred, verdict, code, asOf }) {
 
   const why = [];
   if (f.revYoY != null) {
-    why.push(`Its last filed quarter showed sales ${f.revYoY >= 0 ? 'up' : 'down'} ${Math.abs(f.revYoY)}% from a year earlier, with an operating margin of ${f.margin}%.`);
+    why.push(`Its last filed quarter showed sales ${f.revYoY >= 0 ? 'up' : 'down'} ${Math.abs(f.revYoY)}% from a year earlier${f.margin != null ? `, at a net margin of ${f.margin}%` : ''}.`);
+  } else if (f.patYoY != null) {
+    why.push(`Its last filed quarter showed profit ${f.patYoY >= 0 ? 'up' : 'down'} ${Math.abs(f.patYoY)}% from a year earlier${f.margin != null ? `, at a net margin of ${f.margin}%` : ''}.`);
   }
-  why.push(`The share price is ${(f.mom60 * 100).toFixed(1)} points ${f.mom60 >= 0 ? 'ahead of' : 'behind'} the index over the last three months.`);
+  why.push(`The share price is ${Math.abs(f.mom60 * 100).toFixed(1)} points ${f.mom60 >= 0 ? 'ahead of' : 'behind'} the index over the last three months.`);
   if (f.fund && f.fund.recvGap > 12) {
     why.push(`One thing we do not like: customers are taking longer to pay. Receivables grew ${f.fund.recvGap.toFixed(0)} points faster than sales.`);
   }
 
   const ignored = struck.length
-    ? `${struck.length} claim${struck.length > 1 ? 's' : ''} in this run were thrown out because the quote did not hold up or the source did not survive verification.`
+    ? `${struck.length} claim${struck.length > 1 ? 's were' : ' was'} thrown out in this run because the quote did not hold up or the source did not survive verification.`
     : 'Nothing had to be thrown out on this name in this run.';
 
   const hype = f.flaggedRecent
-    ? `${f.flaggedRecent} items on this name in the last two weeks were unverified or coordinated, so we pushed the call toward a coin flip rather than follow them.`
+    ? `${f.flaggedRecent} item${f.flaggedRecent > 1 ? 's' : ''} on this name in the last two weeks ${f.flaggedRecent > 1 ? 'were' : 'was'} unverified or coordinated, so we pushed the call toward a coin flip rather than follow ${f.flaggedRecent > 1 ? 'them' : 'it'}.`
     : null;
 
   const risk = `A four-week call on a single stock is close to a coin toss even when the research is good. This is a paper position, not advice, and the band around ${p}% is about ${Math.round(verdict.band * 100)} points wide.`;
